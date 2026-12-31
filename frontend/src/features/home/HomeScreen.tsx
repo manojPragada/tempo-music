@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { Play, Shuffle } from "lucide-react";
+import { Music, Play, Shuffle } from "lucide-react";
 import { spring } from "@/design/motion";
 import { proxied } from "@/services/images";
 import { Skeleton } from "@/components/Skeleton";
@@ -83,6 +84,29 @@ function enableShuffle() {
   });
 }
 
+/** Card artwork with a graceful fallback to a song icon when the image is
+ * missing or fails to load (keeps the responsive sizing + hover zoom). */
+function CardArt({ src }: { src?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  const resolved = src ? (proxied(src, 320) ?? src) : null;
+  if (!resolved || failed) {
+    return (
+      <div className="grid size-full place-items-center text-text-tertiary">
+        <Music size={40} />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={resolved}
+      alt=""
+      onError={() => setFailed(true)}
+      className="size-full object-cover transition-transform duration-500 group-hover:scale-110"
+    />
+  );
+}
+
 function Shelf({
   title,
   items,
@@ -111,13 +135,7 @@ function Shelf({
             className="group flex w-36 shrink-0 flex-col rounded-2xl p-3 text-left transition-colors hover:bg-surface-1/80 md:w-44"
           >
             <div className="relative h-[120px] w-[120px] overflow-hidden rounded-xl bg-surface-2 shadow-lg shadow-black/30 md:h-[152px] md:w-[152px]">
-              {t.thumbnail && (
-                <img
-                  src={proxied(t.thumbnail, 320) ?? t.thumbnail}
-                  alt=""
-                  className="size-full object-cover transition-transform duration-500 group-hover:scale-110"
-                />
-              )}
+              <CardArt src={t.thumbnail} />
               <span className="absolute bottom-2 right-2 grid size-11 translate-y-2 place-items-center rounded-full bg-accent text-[var(--accent-contrast)] opacity-0 shadow-xl shadow-black/40 transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
                 <Play size={18} className="translate-x-0.5" fill="currentColor" />
               </span>
