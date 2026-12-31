@@ -71,12 +71,18 @@ export async function createPlayer(
   el: HTMLElement,
   originUrl: string,
   cb: PlayerCallbacks,
+  size?: { width: number; height: number },
 ): Promise<YTPlayer> {
   const YT = await loadYouTubeApi();
   return new Promise((resolve) => {
     const player = new YT.Player(el, {
-      width: "100%",
-      height: "100%",
+      // The embedded player lays its video out at *creation* size and does not
+      // relayout a playing video on resize, so we create it at a device-based
+      // 16:9 size (never the small docked size) — otherwise a square source
+      // stays pinned top-left when the box later grows. CSS then scales the
+      // iframe to whatever box it currently occupies.
+      width: size?.width ?? 1280,
+      height: size?.height ?? 720,
       playerVars: {
         controls: 0,
         playsinline: 1,

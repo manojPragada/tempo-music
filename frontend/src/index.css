@@ -83,13 +83,19 @@
     }
   }
 
-  /* Keep the YouTube iframe filling its (resizable) host box, not its
-     creation-time size, so the video never sits boxed inside the slot. */
+  /* The embedded player fixes its video layout at creation size and won't
+     relayout a playing video. So the iframe keeps a fixed creation-time 16:9
+     size (--yt-w/--yt-h) and we scale the whole thing with a transform to fill
+     whatever box it currently occupies. Scaling the iframe scales the video
+     with it, so 16:9 sources fill and square sources pillarbox centred. */
   .player-host-frame iframe {
     position: absolute;
-    inset: 0;
-    width: 100% !important;
-    height: 100% !important;
+    top: 0;
+    left: 0;
+    width: var(--yt-w, 1280px) !important;
+    height: var(--yt-h, 720px) !important;
+    transform-origin: top left;
+    transform: scale(var(--yt-scale, 1));
     border: 0;
   }
 

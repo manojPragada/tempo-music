@@ -4,6 +4,7 @@ import { Maximize2 } from "lucide-react";
 import { spring } from "@/design/motion";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { controller } from "./controller";
+import { creationPlayerSize } from "./playerBox";
 import { usePlayerStore } from "./playerStore";
 import { useNowPlaying } from "./useNowPlaying";
 
@@ -20,12 +21,25 @@ export default function PlayerHost() {
   const idle = status === "idle";
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const create = useRef(creationPlayerSize());
 
   useEffect(() => {
     if (!idle && targetRef.current) {
       void controller.attach(targetRef.current.firstElementChild as HTMLElement);
     }
   }, [idle]);
+
+  // Scale the fixed-size iframe to fill whatever box it occupies (see index.css).
+  useEffect(() => {
+    const node = targetRef.current;
+    if (!node) return;
+    node.style.setProperty("--yt-w", `${create.current.width}px`);
+    node.style.setProperty("--yt-h", `${create.current.height}px`);
+    const boxW = open
+      ? (rect?.width ?? Math.min(window.innerWidth * 0.92, 440))
+      : 200;
+    node.style.setProperty("--yt-scale", String(boxW / create.current.width));
+  }, [open, rect, idle]);
 
   // Measure the Now Playing player slot so the iframe fills it exactly on both
   // mobile (16:9) and desktop (left pane).
@@ -111,10 +125,6 @@ export default function PlayerHost() {
         animate={style}
         transition={spring.sheet}
         ref={targetRef}
-        onAnimationComplete={() => {
-          const r = targetRef.current?.getBoundingClientRect();
-          if (r) controller.syncSize(Math.round(r.width), Math.round(r.height));
-        }}
       >
         {/* YT replaces this node with the iframe; it stays mounted for the app's life. */}
         <div className="size-full" />

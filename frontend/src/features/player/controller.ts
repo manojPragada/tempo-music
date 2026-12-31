@@ -2,6 +2,7 @@ import { api } from "@/services/api";
 import { createPlayer, YT_STATE, type YTPlayer } from "@/services/youtube";
 import { setMediaSession, setPositionState } from "@/services/mediaSession";
 import { EventReporter } from "./eventReporter";
+import { creationPlayerSize } from "./playerBox";
 import { usePlayerStore } from "./playerStore";
 import { useQueueStore } from "./queueStore";
 import { YT_UNPLAYABLE, type QueueItem } from "./types";
@@ -25,7 +26,10 @@ class PlayerController {
   async attach(el: HTMLElement): Promise<void> {
     if (this.player) return;
     const origin = window.location.origin;
-    this.player = await createPlayer(el, origin, {
+    this.player = await createPlayer(
+      el,
+      origin,
+      {
       onReady: () => {
         this.restoreVolume();
         if (this.pendingLoad) {
@@ -41,7 +45,9 @@ class PlayerController {
       },
       onStateChange: (s) => this.onStateChange(s),
       onError: (code) => void this.onError(code),
-    });
+      },
+      creationPlayerSize(),
+    );
     window.addEventListener("pagehide", () => this.reporter.beacon("paused_out"));
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") void this.reporter.finish("paused_out");
@@ -78,10 +84,15 @@ class PlayerController {
     useQueueStore.getState().setQueue(items, index);
     const item = useQueueStore.getState().current();
     if (!item) return;
+    // Clamp the restored position so we never seek at/after the end — doing so
+    // makes the cued video fire ENDED the moment it plays and skip the track.
+    const durSec = (item.durationMs ?? 0) / 1000;
+    const safePos =
+      durSec > 15 ? Math.max(0, Math.min(position, durSec - 10)) : 0;
     usePlayerStore.getState().setStatus("paused");
-    usePlayerStore.getState().setPosition(position);
-    usePlayerStore.getState().setDuration((item.durationMs ?? 0) / 1000);
-    this.pendingCue = { videoId: item.videoId, position };
+    usePlayerStore.getState().setPosition(safePos);
+    usePlayerStore.getState().setDuration(durSec);
+    this.pendingCue = { videoId: item.videoId, position: safePos };
     // PlayerHost mounts because status left "idle"; onReady cues (no autoplay).
   }
 
