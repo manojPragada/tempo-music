@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, useAnimationControls } from "motion/react";
 import { Eye, EyeOff, Loader2, Music } from "lucide-react";
@@ -128,6 +129,15 @@ export default function LoginScreen() {
             {lockRemaining > 0 ? `Wait ${lockRemaining}s` : "Sign in"}
           </button>
         </motion.form>
+
+        <nav className="mt-6 flex justify-center gap-4 text-xs text-text-tertiary">
+          <Link to="/privacy" className="hover:text-text">
+            Privacy
+          </Link>
+          <Link to="/terms" className="hover:text-text">
+            Terms
+          </Link>
+        </nav>
       </motion.div>
     </main>
   );
