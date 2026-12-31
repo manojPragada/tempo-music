@@ -74,14 +74,14 @@ export default function PlayerHost() {
         width: 200,
         height: 200,
       };
-  // Fallback used only for the first frame before the slot is measured.
-  // Square, to match the (square) player slot.
+  // Fallback used only for the first frame before the slot is measured. Mobile
+  // uses a square box; desktop a 16:9 pane.
   const expandedFallback = {
     top: "calc(var(--safe-top) + 64px)",
     left: "50%",
     x: "-50%",
     width: "min(92%, 440px)",
-    height: "min(92vw, 440px)",
+    height: isDesktop ? "min(52vw, 248px)" : "min(92vw, 440px)",
   };
   const expanded = rect
     ? { top: rect.top, left: rect.left, right: "auto", x: 0, width: rect.width, height: rect.height }

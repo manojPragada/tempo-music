@@ -83,18 +83,27 @@
     }
   }
 
-  /* The player box is square (see NowPlaying slots). YouTube renders these
-     audio/"- Topic" art uploads at roughly 62% of the player, so we oversize the
-     iframe to ~162% and clip it to the box (overflow-hidden) — the art then
-     fills the square. Percentage keeps it correct at any box width. Real 16:9
-     videos are cropped to fill, which is the intended look. */
+  /* Desktop: the iframe simply fills its (16:9) box. */
   .player-host-frame iframe {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 162% !important;
-    height: 162% !important;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
     border: 0;
+  }
+
+  /* Mobile: the box is square (see NowPlaying slot). YouTube renders these
+     audio/"- Topic" art uploads at roughly 62% of the player, so we oversize the
+     iframe to ~162% and clip it to the box (overflow-hidden) — the art fills the
+     square. Percentage keeps it correct at any width. Desktop is unaffected. */
+  @media (max-width: 767px) {
+    .player-host-frame iframe {
+      inset: auto;
+      top: 0;
+      left: 0;
+      width: 162% !important;
+      height: 162% !important;
+    }
   }
 
   /* Dancing equalizer bars for the now-playing row */
