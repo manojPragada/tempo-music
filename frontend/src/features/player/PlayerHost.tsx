@@ -4,7 +4,6 @@ import { Maximize2 } from "lucide-react";
 import { spring } from "@/design/motion";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { controller } from "./controller";
-import { creationPlayerSize } from "./playerBox";
 import { usePlayerStore } from "./playerStore";
 import { useNowPlaying } from "./useNowPlaying";
 
@@ -21,7 +20,6 @@ export default function PlayerHost() {
   const idle = status === "idle";
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const [rect, setRect] = useState<DOMRect | null>(null);
-  const create = useRef(creationPlayerSize());
 
   useEffect(() => {
     if (!idle && targetRef.current) {
@@ -29,20 +27,8 @@ export default function PlayerHost() {
     }
   }, [idle]);
 
-  // Scale the fixed-size iframe to fill whatever box it occupies (see index.css).
-  useEffect(() => {
-    const node = targetRef.current;
-    if (!node) return;
-    node.style.setProperty("--yt-w", `${create.current.width}px`);
-    node.style.setProperty("--yt-h", `${create.current.height}px`);
-    const boxW = open
-      ? (rect?.width ?? Math.min(window.innerWidth * 0.92, 440))
-      : 200;
-    node.style.setProperty("--yt-scale", String(boxW / create.current.width));
-  }, [open, rect, idle]);
-
   // Measure the Now Playing player slot so the iframe fills it exactly on both
-  // mobile (16:9) and desktop (left pane).
+  // mobile and desktop (left pane).
   useEffect(() => {
     if (!open) {
       setRect(null);
@@ -121,7 +107,7 @@ export default function PlayerHost() {
         </button>
       )}
       <motion.div
-        className="player-host-frame absolute z-[46] overflow-hidden rounded-2xl bg-black shadow-2xl"
+        className="player-host-frame absolute z-[46] overflow-hidden rounded-2xl bg-black shadow-[0_10px_44px_-8px_rgba(0,0,0,0.75),0_0_56px_-10px_rgba(139,92,246,0.45)]"
         animate={style}
         transition={spring.sheet}
         ref={targetRef}

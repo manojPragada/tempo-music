@@ -2,7 +2,6 @@ import { api } from "@/services/api";
 import { createPlayer, YT_STATE, type YTPlayer } from "@/services/youtube";
 import { setMediaSession, setPositionState } from "@/services/mediaSession";
 import { EventReporter } from "./eventReporter";
-import { creationPlayerSize } from "./playerBox";
 import { usePlayerStore } from "./playerStore";
 import { useQueueStore } from "./queueStore";
 import { YT_UNPLAYABLE, type QueueItem } from "./types";
@@ -26,10 +25,7 @@ class PlayerController {
   async attach(el: HTMLElement): Promise<void> {
     if (this.player) return;
     const origin = window.location.origin;
-    this.player = await createPlayer(
-      el,
-      origin,
-      {
+    this.player = await createPlayer(el, origin, {
       onReady: () => {
         this.restoreVolume();
         if (this.pendingLoad) {
@@ -45,9 +41,7 @@ class PlayerController {
       },
       onStateChange: (s) => this.onStateChange(s),
       onError: (code) => void this.onError(code),
-      },
-      creationPlayerSize(),
-    );
+    });
     window.addEventListener("pagehide", () => this.reporter.beacon("paused_out"));
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") void this.reporter.finish("paused_out");
@@ -201,12 +195,6 @@ class PlayerController {
     usePlayerStore.getState().setPosition(seconds);
   }
 
-  /** Tell the embedded player to relayout to its container's current size, so
-   * the video fills the box instead of keeping its creation-time dimensions. */
-  syncSize(width: number, height: number): void {
-    if (width > 0 && height > 0) this.player?.setSize(width, height);
-  }
-
   setVolume(v: number): void {
     usePlayerStore.getState().setVolume(v);
     this.player?.setVolume(v);
@@ -246,10 +234,15 @@ class PlayerController {
         store.setStatus("buffering");
         this.reporter.markStopped();
         break;
-      case YT_STATE.ENDED:
+      case YT_STATE.ENDED: {
         this.reporter.markStopped();
-        void this.next(true);
+        // Guard against a spurious ENDED that fires well before the real end
+        // (e.g. right after a restore seek), which would skip the track.
+        const t = this.player?.getCurrentTime() ?? 0;
+        const d = this.player?.getDuration() ?? 0;
+        if (!d || t >= d - 3) void this.next(true);
         break;
+      }
     }
   }
 
