@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import admin
 from app.api import events as events_api
+from app.api import images as images_api
 from app.api import library as library_api
 from app.api import playlists as playlists_api
 from app.api import search as search_api
@@ -59,7 +60,19 @@ def _ensure_data_dirs() -> None:
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     _ensure_data_dirs()
     run_migrations()
-    yield
+    started = False
+    if get_settings().enable_scheduler:
+        from app.jobs.scheduler import start_scheduler
+
+        start_scheduler()
+        started = True
+    try:
+        yield
+    finally:
+        if started:
+            from app.jobs.scheduler import shutdown_scheduler
+
+            shutdown_scheduler()
 
 
 def create_app() -> FastAPI:
@@ -99,6 +112,7 @@ def create_app() -> FastAPI:
     app.include_router(events_api.router, prefix="/api")
     app.include_router(playlists_api.router, prefix="/api")
     app.include_router(library_api.router, prefix="/api")
+    app.include_router(images_api.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
 
     @app.get("/robots.txt", include_in_schema=False)

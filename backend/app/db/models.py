@@ -12,7 +12,7 @@ from app.util.ids import new_id, now_ms
 
 # Text provenance values for catalog rows. 'youtube' text is subject to the
 # 30-day retention rule (§6.3); everything else may be kept indefinitely.
-TEXT_SOURCES = ("musicbrainz", "lastfm", "youtube", "user")
+TEXT_SOURCES = ("musicbrainz", "listenbrainz", "lastfm", "youtube", "user")
 
 
 class Base(DeclarativeBase):
@@ -96,6 +96,7 @@ class Artist(Base):
     text_fetched_at: Mapped[int | None] = mapped_column(Integer)
     image_url: Mapped[str | None] = mapped_column(String)
     image_source: Mapped[str | None] = mapped_column(String)
+    enriched_at: Mapped[int | None] = mapped_column(Integer)  # last enrichment pass
     created_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
     updated_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
 
@@ -134,6 +135,7 @@ class Track(Base):
     text_fetched_at: Mapped[int | None] = mapped_column(Integer)
     match_confidence: Mapped[float | None] = mapped_column(Float)
     popularity: Mapped[float] = mapped_column(Float, default=0.0)
+    enriched_at: Mapped[int | None] = mapped_column(Integer)  # last enrichment pass
     created_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
     updated_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
 
@@ -261,6 +263,25 @@ class ProviderUsage(Base):
     units: Mapped[int] = mapped_column(Integer, default=0)
     calls: Mapped[int] = mapped_column(Integer, default=0)
     errors: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class EntityTag(Base):
+    """Genre/mood tags for a track or artist. Source is ALWAYS a permanent
+    provider (musicbrainz/listenbrainz), NEVER YouTube text (🔒 §6.3)."""
+
+    __tablename__ = "entity_tags"
+    __table_args__ = (
+        UniqueConstraint("entity_type", "entity_id", "tag", name="ux_entity_tag"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entity_type: Mapped[str] = mapped_column(String, nullable=False)  # track|artist
+    entity_id: Mapped[str] = mapped_column(String, nullable=False)
+    tag: Mapped[str] = mapped_column(String, nullable=False)
+    count: Mapped[int] = mapped_column(Integer, default=1)  # folksonomy weight
+    genre_mbid: Mapped[str | None] = mapped_column(String)
+    source: Mapped[str] = mapped_column(String, nullable=False, default="listenbrainz")
+    at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
 
 
 # --------------------------------------------------------------------------- #

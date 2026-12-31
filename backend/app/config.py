@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("./data")
     session_ttl_days: int = 30
     allow_signup: bool = False
+    enable_scheduler: bool = True  # background jobs (retention, etc.)
 
     primary_provider: str = "ytmusic"
     ytmusic_auth_file: str = ""
@@ -33,12 +34,21 @@ class Settings(BaseSettings):
     ytmusic_oauth_client_secret: str = ""
     ytdata_api_key: str = ""
 
-    lastfm_api_key: str = ""
+    # Enrichment providers (all free; Last.fm is optional and off by default).
     musicbrainz_user_agent: str = "Tempo/0.1 (you@example.com)"
     lrclib_user_agent: str = "Tempo/0.1 (personal)"
+    listenbrainz_token: str = ""  # free, from listenbrainz.org/settings; relaxes rate limits
+    lastfm_api_key: str = ""  # optional booster; needs a paid Pro plan since 2025-12
+
+    musicbrainz_base: str = "https://musicbrainz.org/ws/2"
+    coverart_base: str = "https://coverartarchive.org"
+    listenbrainz_base: str = "https://api.listenbrainz.org"
+    lrclib_base: str = "https://lrclib.net/api"
 
     rate_ytmusic_rps: float = 1.0
-    rate_musicbrainz_rps: float = 1.0
+    rate_musicbrainz_rps: float = 1.0  # MusicBrainz hard limit: 1 req/s
+    rate_listenbrainz_rps: float = 2.0
+    rate_coverart_rps: float = 2.0
     rate_lastfm_rps: float = Field(default=4.0)
 
     @property

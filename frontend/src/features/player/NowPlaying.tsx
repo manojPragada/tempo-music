@@ -4,10 +4,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-react";
 import { spring } from "@/design/motion";
 import { api } from "@/services/api";
+import { proxied } from "@/services/images";
 import { LikeButton } from "@/features/library/LikeButton";
 import { controller } from "./controller";
 import { usePlayerStore } from "./playerStore";
 import { useQueueStore } from "./queueStore";
+import { useArtworkColor } from "./useArtworkColor";
 import Progress from "./Progress";
 
 export default function NowPlaying() {
@@ -44,6 +46,12 @@ export default function NowPlaying() {
     staleTime: 30_000,
   });
 
+  const tint = useArtworkColor(proxied(current?.thumbnail, 128));
+  const tintBg = tint
+    ? `linear-gradient(180deg, rgba(${tint[0]},${tint[1]},${tint[2]},0.55) 0%, `
+      + `rgba(${tint[0]},${tint[1]},${tint[2]},0.12) 38%, var(--bg) 70%)`
+    : undefined;
+
   return (
     <AnimatePresence>
       {open && current && (
@@ -53,7 +61,11 @@ export default function NowPlaying() {
           exit={{ y: "100%" }}
           transition={spring.sheet}
           className="fixed inset-0 z-[45] flex flex-col bg-bg"
-          style={{ paddingTop: "var(--safe-top)", paddingBottom: "var(--safe-bottom)" }}
+          style={{
+            paddingTop: "var(--safe-top)",
+            paddingBottom: "var(--safe-bottom)",
+            backgroundImage: tintBg,
+          }}
         >
           <div {...bindSheet()} className="flex touch-none items-center justify-between px-5 py-3">
             <button onClick={() => setOpen(false)} aria-label="Close" className="text-text-secondary">

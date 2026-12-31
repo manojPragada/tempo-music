@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, BackgroundTasks, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.auth.deps import CsrfDep, CurrentUser, DbDep, _error
+from app.config import get_settings
 from app.db.models import (
     Album,
     Artist,
@@ -20,6 +21,9 @@ from app.db.models import (
 from app.util.ids import now_ms
 
 router = APIRouter(prefix="/tracks", tags=["tracks"])
+
+# Refresh-on-view: re-enrich a track whose metadata is older than this (§Phase 5).
+_STALE_MS = 14 * 24 * 60 * 60 * 1000
 
 
 class SourceOut(BaseModel):
@@ -64,7 +68,9 @@ def _sources(db: DbDep, track_id: str) -> list[TrackSource]:
 
 
 @router.get("/{track_id}", response_model=TrackOut)
-def get_track(track_id: str, user: CurrentUser, db: DbDep) -> TrackOut:
+def get_track(
+    track_id: str, user: CurrentUser, db: DbDep, background: BackgroundTasks
+) -> TrackOut:
     track = db.get(Track, track_id)
     if track is None:
         raise _error("not_found", "Track not found.", status.HTTP_404_NOT_FOUND)
@@ -73,15 +79,27 @@ def get_track(track_id: str, user: CurrentUser, db: DbDep) -> TrackOut:
     liked = rating is not None and rating.value == 1
 
     sources = _sources(db, track_id)
-    thumb = None
-    if sources:
+
+    album_title = None
+    album_art = None
+    if track.album_id:
+        album = db.get(Album, track.album_id)
+        if album:
+            album_title = album.title
+            album_art = album.artwork_url
+
+    # Prefer permanent (enriched) artwork; fall back to the YouTube thumbnail.
+    thumb = album_art
+    if thumb is None and sources:
         yt = db.get(YtTextCache, sources[0].video_id)
         thumb = yt.thumbnail_url if yt else None
 
-    album_title = None
-    if track.album_id:
-        album = db.get(Album, track.album_id)
-        album_title = album.title if album else None
+    # Stale-while-revalidate: refresh enrichment in the background on view.
+    stale = track.enriched_at is None or track.enriched_at < now_ms() - _STALE_MS
+    if stale and get_settings().enable_scheduler:
+        from app.services.enrichment import enrich_track
+
+        background.add_task(enrich_track, track_id)
 
     artists = _artist_names(db, track_id)
     if not artists:

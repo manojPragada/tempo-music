@@ -15,6 +15,7 @@ os.environ.setdefault("APP_ENV", "development")
 os.environ["DATA_DIR"] = _TMP
 os.environ["APP_SECRET"] = "test-secret-not-the-default-value-0123456789"
 os.environ["APP_BASE_URL"] = "http://testserver"
+os.environ["ENABLE_SCHEDULER"] = "false"  # no background jobs during tests
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

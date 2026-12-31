@@ -32,9 +32,14 @@ the previous phase's ✅ acceptance criteria pass.
 ## Workflow
 
 - One commit per meaningful step, conventional commit messages.
-- When unsure about a third-party API's current behavior (ytmusicapi, Last.fm,
-  LRCLIB, MusicBrainz), check its docs or the installed package source before
-  coding against it.
+- When unsure about a third-party API's current behavior (ytmusicapi,
+  ListenBrainz, LRCLIB, MusicBrainz), check its docs or the installed package
+  source before coding against it.
+- **Provider note:** Last.fm was dropped (its API went Pro-only in 2025-12,
+  breaking the $0 goal). Tags come from ListenBrainz/MusicBrainz and similarity
+  from ListenBrainz lb-radio + YouTube Music related. PLAN.md still names Last.fm
+  as the historical spec; the live stack is MusicBrainz + ListenBrainz. The
+  Last.fm adapter is optional and off unless a key is set.
 
 ## Dev commands
 
