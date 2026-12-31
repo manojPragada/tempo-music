@@ -1,0 +1,32 @@
+services:
+  app:
+    build: .
+    image: tempo:latest
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/admin/health').status==200 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Optional sidecar: uncomment and configure to expose privately over HTTPS.
+  # tailscale:
+  #   image: tailscale/tailscale:latest
+  #   hostname: tempo
+  #   environment:
+  #     - TS_AUTHKEY=${TS_AUTHKEY}
+  #     - TS_SERVE_CONFIG=/config/serve.json
+  #   volumes:
+  #     - ./ops/tailscale:/config
+  #   cap_add: [NET_ADMIN, NET_RAW]

@@ -1,0 +1,43 @@
+/* Design tokens (§12.1). Dark-first; light theme mirrors via [data-theme].
+   --accent is overwritten at runtime from the current artwork. */
+
+:root {
+  --bg: #0b0b0f;
+  --surface-1: #14141a;
+  --surface-2: #1c1c24;
+  --surface-3: #24242e;
+  --hairline: rgba(255, 255, 255, 0.06);
+
+  --text-1: #f5f5f7;
+  --text-2: #a1a1aa;
+  --text-3: #71717a;
+
+  --accent: #8b5cf6; /* violet fallback */
+  --accent-contrast: #ffffff;
+
+  --radius-row: 8px;
+  --radius-card: 12px;
+  --radius-sheet: 20px;
+
+  --space: 4px;
+
+  /* Safe areas for installed PWAs */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #fafafa;
+  --surface-1: #ffffff;
+  --surface-2: #f4f4f5;
+  --surface-3: #e9e9ee;
+  --hairline: rgba(0, 0, 0, 0.08);
+  --text-1: #18181b;
+  --text-2: #52525b;
+  --text-3: #a1a1aa;
+  color-scheme: light;
+}
