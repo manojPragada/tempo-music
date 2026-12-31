@@ -140,6 +140,13 @@ class PlayerController {
     void this.loadCurrent();
   }
 
+  async jumpTo(uid: string): Promise<void> {
+    await this.reporter.finish("next");
+    const item = useQueueStore.getState().jumpTo(uid);
+    if (!item) return;
+    void this.loadCurrent();
+  }
+
   seek(seconds: number): void {
     this.player?.seekTo(seconds, true);
     usePlayerStore.getState().setPosition(seconds);

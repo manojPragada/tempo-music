@@ -9,7 +9,7 @@ function fmt(sec: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export default function Progress() {
+export default function Progress({ bare = false }: { bare?: boolean }) {
   const position = usePlayerStore((s) => s.position);
   const duration = usePlayerStore((s) => s.duration);
   const status = usePlayerStore((s) => s.status);
@@ -57,37 +57,47 @@ export default function Progress() {
 
   const curSec = dragFrac !== null ? dragFrac * duration : display;
 
-  return (
-    <div className="flex flex-col gap-1.5">
+  const slider = (
+    <div
+      ref={barRef}
+      role="slider"
+      aria-label="Seek"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(duration)}
+      aria-valuenow={Math.round(curSec)}
+      aria-valuetext={`${fmt(curSec)} of ${fmt(duration)}`}
+      tabIndex={0}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      className="group relative flex h-5 cursor-pointer touch-none items-center"
+    >
       <div
-        ref={barRef}
-        role="slider"
-        aria-label="Seek"
-        aria-valuemin={0}
-        aria-valuemax={Math.round(duration)}
-        aria-valuenow={Math.round(curSec)}
-        aria-valuetext={`${fmt(curSec)} of ${fmt(duration)}`}
-        tabIndex={0}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        className="group relative flex h-6 cursor-pointer touch-none items-center"
+        className={`relative w-full overflow-hidden rounded-full bg-surface-3 transition-all ${
+          bare ? "h-[3px] group-hover:h-[5px]" : "h-1"
+        }`}
       >
-        <div className="relative h-1 w-full overflow-hidden rounded-full bg-surface-3">
-          <div
-            className="absolute inset-y-0 left-0 bg-text-tertiary/40"
-            style={{ width: `${buffered * 100}%` }}
-          />
-          <div
-            className="absolute inset-y-0 left-0 origin-left bg-accent"
-            style={{ transform: `scaleX(${frac})`, width: "100%" }}
-          />
-        </div>
         <div
-          className="absolute size-3 -translate-x-1/2 rounded-full bg-accent opacity-0 transition-opacity group-hover:opacity-100"
-          style={{ left: `${frac * 100}%` }}
+          className="absolute inset-y-0 left-0 bg-text-tertiary/40"
+          style={{ width: `${buffered * 100}%` }}
+        />
+        <div
+          className="absolute inset-y-0 left-0 origin-left bg-accent"
+          style={{ transform: `scaleX(${frac})`, width: "100%" }}
         />
       </div>
+      <div
+        className="absolute size-3 -translate-x-1/2 rounded-full bg-accent opacity-0 shadow transition-opacity group-hover:opacity-100"
+        style={{ left: `${frac * 100}%` }}
+      />
+    </div>
+  );
+
+  if (bare) return slider;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      {slider}
       <div className="flex justify-between text-[11px] tabular-nums text-text-tertiary">
         <span>{fmt(curSec)}</span>
         <span>{fmt(duration)}</span>

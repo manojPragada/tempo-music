@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { Disc3, Music2, Search, User, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { dur, ease, stagger } from "@/design/motion";
 import { ApiException } from "@/services/api";
+import { Thumb } from "@/components/Thumb";
 import { TrackRowSkeleton } from "@/components/Skeleton";
 import { controller, toQueueItem } from "@/features/player/controller";
 import { search, type SearchFilter, type SearchResultItem } from "./api";
@@ -181,7 +182,6 @@ function ResultList({ items }: { items: SearchResultItem[] }) {
 }
 
 function ResultRow({ item, onPlay }: { item: SearchResultItem; onPlay: () => void }) {
-  const Icon = item.type === "artist" ? User : item.type === "album" ? Disc3 : Music2;
   const subtitle =
     item.type === "track"
       ? (item.artists ?? []).join(", ")
@@ -196,25 +196,7 @@ function ResultRow({ item, onPlay }: { item: SearchResultItem; onPlay: () => voi
       disabled={!isTrack}
       className="flex w-full items-center gap-3 rounded-row px-1 py-2 text-left transition-colors enabled:hover:bg-surface-2 disabled:cursor-default"
     >
-      <div
-        className={`grid size-12 shrink-0 place-items-center overflow-hidden bg-surface-3 text-text-tertiary ${
-          item.type === "artist" ? "rounded-full" : "rounded-md"
-        }`}
-      >
-        {item.thumbnail ? (
-          <img
-            src={item.thumbnail}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            width={48}
-            height={48}
-            className="size-full object-cover"
-          />
-        ) : (
-          <Icon size={20} />
-        )}
-      </div>
+      <Thumb src={item.thumbnail} kind={item.type} size={48} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-text">{item.title ?? "Unknown"}</p>
         <p className="truncate text-xs text-text-secondary">{subtitle}</p>

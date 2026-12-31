@@ -6,7 +6,7 @@ export function Toaster() {
   const toasts = useToast((s) => s.toasts);
   const dismiss = useToast((s) => s.dismiss);
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--safe-bottom)+120px)] z-[60] flex flex-col items-center gap-2 px-4">
+    <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-bottom)+120px)] z-[60] flex flex-col items-center gap-2 px-4">
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
           <motion.div

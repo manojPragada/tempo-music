@@ -16,17 +16,22 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useNavigate, useParams } from "react-router";
 import { ChevronLeft, GripVertical, Play, Trash2 } from "lucide-react";
 import { useToast } from "@/components/toastStore";
 import { controller, toQueueItem } from "@/features/player/controller";
 import { libraryApi, type PlaylistItem } from "./api";
 
-export default function PlaylistScreen({ id, onBack }: { id: string; onBack: () => void }) {
+export default function PlaylistScreen() {
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const onBack = () => navigate(-1);
   const qc = useQueryClient();
   const show = useToast((s) => s.show);
   const { data, isLoading } = useQuery({
     queryKey: ["playlist", id],
     queryFn: () => libraryApi.getPlaylist(id),
+    enabled: !!id,
   });
   const [items, setItems] = useState<PlaylistItem[]>([]);
   useEffect(() => {

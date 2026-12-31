@@ -8,7 +8,6 @@ export interface PlayerState {
   bufferedFraction: number;
   volume: number; // 0..100
   muted: boolean;
-  nowPlayingOpen: boolean;
   autoplayBlocked: boolean;
 
   setStatus: (s: PlayerStatus) => void;
@@ -17,7 +16,6 @@ export interface PlayerState {
   setBuffered: (f: number) => void;
   setVolume: (v: number) => void;
   toggleMute: () => void;
-  setNowPlayingOpen: (open: boolean) => void;
   setAutoplayBlocked: (blocked: boolean) => void;
 }
 
@@ -28,7 +26,6 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   bufferedFraction: 0,
   volume: 100,
   muted: false,
-  nowPlayingOpen: false,
   autoplayBlocked: false,
 
   setStatus: (status) => set({ status }),
@@ -37,7 +34,6 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   setBuffered: (bufferedFraction) => set({ bufferedFraction }),
   setVolume: (volume) => set({ volume: Math.max(0, Math.min(100, volume)) }),
   toggleMute: () => set((s) => ({ muted: !s.muted })),
-  setNowPlayingOpen: (nowPlayingOpen) => set({ nowPlayingOpen }),
   setAutoplayBlocked: (autoplayBlocked) => set({ autoplayBlocked }),
 }));
 

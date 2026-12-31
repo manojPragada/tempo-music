@@ -33,6 +33,17 @@
     touch-action: manipulation;
   }
 
+  /* Hide scrollbars site-wide (scrolling still works). */
+  * {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* legacy Edge */
+  }
+  *::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -69,6 +80,32 @@
     .tempo-shimmer {
       animation: none;
       background: var(--surface-2);
+    }
+  }
+
+  /* Dancing equalizer bars for the now-playing row */
+  .eq-bar {
+    width: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+    transform-origin: bottom;
+    animation: eq-bounce 0.9s ease-in-out infinite;
+  }
+
+  @keyframes eq-bounce {
+    0%,
+    100% {
+      transform: scaleY(0.3);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .eq-bar {
+      animation: none;
+      transform: scaleY(0.6);
     }
   }
 }

@@ -1,7 +1,14 @@
 import { Loader2 } from "lucide-react";
+import { Navigate, Route, Routes } from "react-router";
 import LoginScreen from "./features/auth/LoginScreen";
 import { useAuth } from "./features/auth/useAuth";
 import Shell from "./features/shell/Shell";
+import HomeScreen from "./features/home/HomeScreen";
+import SearchScreen from "./features/search/SearchScreen";
+import LibraryScreen from "./features/library/LibraryScreen";
+import PlaylistScreen from "./features/library/PlaylistScreen";
+import LikedScreen from "./features/library/LikedScreen";
+import FollowingScreen from "./features/library/FollowingScreen";
 
 export default function App() {
   const { isLoading, isAuthenticated } = useAuth();
@@ -14,5 +21,19 @@ export default function App() {
     );
   }
 
-  return isAuthenticated ? <Shell /> : <LoginScreen />;
+  if (!isAuthenticated) return <LoginScreen />;
+
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<HomeScreen />} />
+        <Route path="search" element={<SearchScreen />} />
+        <Route path="library" element={<LibraryScreen />} />
+        <Route path="liked" element={<LikedScreen />} />
+        <Route path="following" element={<FollowingScreen />} />
+        <Route path="playlist/:id" element={<PlaylistScreen />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
 }

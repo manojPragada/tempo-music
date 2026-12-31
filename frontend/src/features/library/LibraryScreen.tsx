@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
 import { ListMusic, Plus } from "lucide-react";
 import { controller, toQueueItem } from "@/features/player/controller";
 import { LikeButton } from "./LikeButton";
-import PlaylistScreen from "./PlaylistScreen";
 import { libraryApi } from "./api";
 
 type Tab = "playlists" | "liked" | "artists";
@@ -11,9 +11,7 @@ const TABS: Tab[] = ["playlists", "liked", "artists"];
 
 export default function LibraryScreen() {
   const [tab, setTab] = useState<Tab>("playlists");
-  const [openId, setOpenId] = useState<string | null>(null);
-
-  if (openId) return <PlaylistScreen id={openId} onBack={() => setOpenId(null)} />;
+  const navigate = useNavigate();
 
   return (
     <div className="flex flex-col gap-4">
@@ -31,7 +29,7 @@ export default function LibraryScreen() {
           </button>
         ))}
       </div>
-      {tab === "playlists" && <Playlists onOpen={setOpenId} />}
+      {tab === "playlists" && <Playlists onOpen={(id) => navigate(`/playlist/${id}`)} />}
       {tab === "liked" && <Liked />}
       {tab === "artists" && <Artists />}
     </div>
