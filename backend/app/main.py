@@ -1,26 +1,45 @@
 """FastAPI application factory.
 
-Phase 0: health route, security headers (incl. the referrer policy that avoids
-YouTube error 153), gzip, and static serving of the built frontend when present.
+Security headers (incl. the referrer policy that avoids YouTube error 153 and the
+CSP that allows the YouTube embed), a uniform error shape, gzip, migrations on
+startup, the auth gate, and static serving of the built frontend when present.
 """
 
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import admin
+from app.auth import routes as auth_routes
 from app.brand import BRAND_NAME
 from app.config import get_settings
+from app.db.migrate import run_migrations
 
-# Where the built frontend lands inside the Docker image (and optionally in dev).
 _FRONTEND_DIST = Path(__file__).resolve().parent.parent / "static"
+
+# CSP: self + the YouTube embed and its scripts/images. connect-src stays 'self'.
+_CSP = (
+    "default-src 'self'; "
+    "frame-src https://www.youtube.com https://www.youtube-nocookie.com; "
+    "script-src 'self' https://www.youtube.com https://s.ytimg.com; "
+    "img-src 'self' data: blob: https://i.ytimg.com https://*.ggpht.com "
+    "https://lh3.googleusercontent.com; "
+    "media-src 'self' https: blob:; "
+    "connect-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "font-src 'self'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'"
+)
 
 
 def _ensure_data_dirs() -> None:
@@ -31,25 +50,45 @@ def _ensure_data_dirs() -> None:
         settings.secrets_dir.chmod(0o700)
 
 
+@contextlib.asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    _ensure_data_dirs()
+    run_migrations()
+    yield
+
+
 def create_app() -> FastAPI:
     _ensure_data_dirs()
-    app = FastAPI(title=f"{BRAND_NAME} API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(
+        title=f"{BRAND_NAME} API",
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+        lifespan=_lifespan,
+    )
 
     app.add_middleware(GZipMiddleware, minimum_size=512)
+    _install_error_handlers(app)
 
     @app.middleware("http")
     async def security_headers(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         response = await call_next(request)
-        # strict-origin-when-cross-origin is required so the YouTube embed gets a
-        # Referer and does not fail with error 153. Never use no-referrer.
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
+        h = response.headers
+        # Never no-referrer: the YouTube embed needs a Referer or it fails (error 153).
+        h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("X-Frame-Options", "DENY")
+        h.setdefault("X-Robots-Tag", "noindex, nofollow")
+        h.setdefault("Content-Security-Policy", _CSP)
+        h.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        if get_settings().is_production:
+            h.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         return response
 
+    app.include_router(auth_routes.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
 
     @app.get("/robots.txt", include_in_schema=False)
@@ -60,8 +99,36 @@ def create_app() -> FastAPI:
     return app
 
 
+def _install_error_handlers(app: FastAPI) -> None:
+    """Uniform error shape: {"error": {code, message, retryable}}."""
+
+    @app.exception_handler(HTTPException)
+    async def _http_exc(_request: Request, exc: HTTPException) -> JSONResponse:
+        detail = exc.detail
+        if isinstance(detail, dict) and "code" in detail:
+            payload = detail
+        else:
+            payload = {"code": "error", "message": str(detail), "retryable": False}
+        return JSONResponse(
+            status_code=exc.status_code, content={"error": payload}, headers=exc.headers
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_exc(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "validation_error",
+                    "message": "Invalid request.",
+                    "retryable": False,
+                    "fields": exc.errors(),
+                }
+            },
+        )
+
+
 def _mount_frontend(app: FastAPI) -> None:
-    """Serve the built SPA when it exists; otherwise return a placeholder."""
     assets = _FRONTEND_DIST / "assets"
     index = _FRONTEND_DIST / "index.html"
 
@@ -71,7 +138,16 @@ def _mount_frontend(app: FastAPI) -> None:
     @app.get("/{full_path:path}", include_in_schema=False)
     async def spa(full_path: str) -> Response:
         if full_path.startswith("api/"):
-            return Response(status_code=404)
+            return JSONResponse(
+                status_code=404,
+                content={
+                    "error": {
+                        "code": "not_found",
+                        "message": "No such route.",
+                        "retryable": False,
+                    }
+                },
+            )
         if index.is_file():
             return FileResponse(index)
         return Response(

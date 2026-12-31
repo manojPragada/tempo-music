@@ -9,6 +9,7 @@ export class ApiException extends Error {
   constructor(
     public readonly status: number,
     public readonly error: ApiError,
+    public readonly retryAfter: number = 0,
   ) {
     super(error.message);
     this.name = "ApiException";
@@ -40,7 +41,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiException(resp.status, err);
+    const retryAfter = Number(resp.headers.get("Retry-After")) || 0;
+    throw new ApiException(resp.status, err, retryAfter);
   }
 
   if (resp.status === 204) return undefined as T;
