@@ -18,7 +18,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import admin
+from app.api import events as events_api
 from app.api import search as search_api
+from app.api import tracks as tracks_api
 from app.auth import routes as auth_routes
 from app.brand import BRAND_NAME
 from app.config import get_settings
@@ -91,6 +93,8 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_routes.router, prefix="/api")
     app.include_router(search_api.router, prefix="/api")
+    app.include_router(tracks_api.router, prefix="/api")
+    app.include_router(events_api.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
 
     @app.get("/robots.txt", include_in_schema=False)

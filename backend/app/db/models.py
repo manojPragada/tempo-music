@@ -261,3 +261,45 @@ class ProviderUsage(Base):
     units: Mapped[int] = mapped_column(Integer, default=0)
     calls: Mapped[int] = mapped_column(Integer, default=0)
     errors: Mapped[int] = mapped_column(Integer, default=0)
+
+
+# --------------------------------------------------------------------------- #
+# Listening events (Phase 3) — the recommender's fuel.
+# --------------------------------------------------------------------------- #
+
+
+class ListeningSession(Base):
+    __tablename__ = "listening_sessions"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    started_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+    ended_at: Mapped[int | None] = mapped_column(Integer)
+    device: Mapped[str | None] = mapped_column(String)
+    context: Mapped[str | None] = mapped_column(String)
+
+
+class PlayEvent(Base):
+    __tablename__ = "play_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    track_id: Mapped[str] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), nullable=False
+    )
+    video_id: Mapped[str | None] = mapped_column(String)
+    session_id: Mapped[str | None] = mapped_column(String)
+    started_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+    ended_at: Mapped[int | None] = mapped_column(Integer)
+    played_ms: Mapped[int] = mapped_column(Integer, default=0)
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    end_reason: Mapped[str | None] = mapped_column(String)
+    source: Mapped[str | None] = mapped_column(String)
+    source_ref: Mapped[str | None] = mapped_column(String)
+    position_in_queue: Mapped[int | None] = mapped_column(Integer)
+    repeat_of: Mapped[int | None] = mapped_column(Integer)
+    hour_local: Mapped[int | None] = mapped_column(Integer)
+    dow_local: Mapped[int | None] = mapped_column(Integer)
+    net_tier: Mapped[str | None] = mapped_column(String)

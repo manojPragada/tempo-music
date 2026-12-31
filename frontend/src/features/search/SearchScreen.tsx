@@ -5,7 +5,15 @@ import { Disc3, Music2, Search, User, X } from "lucide-react";
 import { dur, ease, stagger } from "@/design/motion";
 import { ApiException } from "@/services/api";
 import { TrackRowSkeleton } from "@/components/Skeleton";
+import { controller, toQueueItem } from "@/features/player/controller";
 import { search, type SearchFilter, type SearchResultItem } from "./api";
+
+function playFromResults(items: SearchResultItem[], clicked: SearchResultItem): void {
+  const tracks = items.filter((r) => r.type === "track" && r.video_id);
+  const queue = tracks.map(toQueueItem).filter((q): q is NonNullable<typeof q> => q !== null);
+  const start = tracks.findIndex((t) => t.id === clicked.id);
+  if (queue.length) controller.playQueue(queue, Math.max(0, start), "search");
+}
 
 const FILTERS: SearchFilter[] = ["all", "songs", "albums", "artists", "playlists", "videos"];
 
@@ -164,7 +172,7 @@ function ResultList({ items }: { items: SearchResultItem[] }) {
               delay: Math.min(i, stagger.maxItems) * stagger.list,
             }}
           >
-            <ResultRow item={item} />
+            <ResultRow item={item} onPlay={() => playFromResults(items, item)} />
           </motion.li>
         ))}
       </AnimatePresence>
@@ -172,7 +180,7 @@ function ResultList({ items }: { items: SearchResultItem[] }) {
   );
 }
 
-function ResultRow({ item }: { item: SearchResultItem }) {
+function ResultRow({ item, onPlay }: { item: SearchResultItem; onPlay: () => void }) {
   const Icon = item.type === "artist" ? User : item.type === "album" ? Disc3 : Music2;
   const subtitle =
     item.type === "track"
@@ -180,8 +188,14 @@ function ResultRow({ item }: { item: SearchResultItem }) {
       : item.type === "album"
         ? ["Album", item.year].filter(Boolean).join(" · ")
         : "Artist";
+  const isTrack = item.type === "track";
   return (
-    <div className="flex items-center gap-3 rounded-row px-1 py-2 transition-colors hover:bg-surface-2">
+    <button
+      type="button"
+      onClick={isTrack ? onPlay : undefined}
+      disabled={!isTrack}
+      className="flex w-full items-center gap-3 rounded-row px-1 py-2 text-left transition-colors enabled:hover:bg-surface-2 disabled:cursor-default"
+    >
       <div
         className={`grid size-12 shrink-0 place-items-center overflow-hidden bg-surface-3 text-text-tertiary ${
           item.type === "artist" ? "rounded-full" : "rounded-md"
@@ -210,7 +224,7 @@ function ResultRow({ item }: { item: SearchResultItem }) {
           {formatDuration(item.duration_ms)}
         </span>
       )}
-    </div>
+    </button>
   );
 }
 

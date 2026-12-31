@@ -1,0 +1,264 @@
+import { api } from "@/services/api";
+import { createPlayer, YT_STATE, type YTPlayer } from "@/services/youtube";
+import { setMediaSession, setPositionState } from "@/services/mediaSession";
+import { EventReporter } from "./eventReporter";
+import { usePlayerStore } from "./playerStore";
+import { useQueueStore } from "./queueStore";
+import { YT_UNPLAYABLE, type QueueItem } from "./types";
+
+const RETRYABLE_ONCE = new Set([5]);
+
+class PlayerController {
+  private player: YTPlayer | null = null;
+  private readonly reporter = new EventReporter();
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private currentSource = "queue";
+  private retriedVideo: string | null = null;
+  private pendingLoad = false;
+  private pendingCue: { videoId: string; position: number } | null = null;
+
+  get ready(): boolean {
+    return this.player !== null;
+  }
+
+  async attach(el: HTMLElement): Promise<void> {
+    if (this.player) return;
+    const origin = window.location.origin;
+    this.player = await createPlayer(el, origin, {
+      onReady: () => {
+        this.restoreVolume();
+        if (this.pendingLoad) {
+          this.pendingLoad = false;
+          void this.loadCurrent();
+        } else if (this.pendingCue) {
+          const { videoId, position } = this.pendingCue;
+          this.pendingCue = null;
+          this.player?.cueVideoById(videoId);
+          if (position > 0) this.player?.seekTo(position, true);
+          this.startPolling();
+        }
+      },
+      onStateChange: (s) => this.onStateChange(s),
+      onError: (code) => void this.onError(code),
+    });
+    window.addEventListener("pagehide", () => this.reporter.beacon("paused_out"));
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") void this.reporter.finish("paused_out");
+    });
+  }
+
+  private restoreVolume(): void {
+    const { volume, muted } = usePlayerStore.getState();
+    this.player?.setVolume(volume);
+    if (muted) this.player?.mute();
+  }
+
+  // --- transport -----------------------------------------------------------
+
+  playQueue(items: QueueItem[], startIndex: number, source: string): void {
+    this.currentSource = source;
+    useQueueStore.getState().setQueue(items, startIndex);
+    usePlayerStore.getState().setStatus("loading");
+    if (this.player) {
+      void this.loadCurrent();
+    } else {
+      // Player not attached yet (first ever play). PlayerHost mounts when
+      // status leaves "idle" and attaches; onReady then loads.
+      this.pendingLoad = true;
+    }
+  }
+
+  playOne(item: QueueItem, source: string): void {
+    this.playQueue([item], 0, source);
+  }
+
+  /** Restore a saved session paused ("Resume where you left off", §10.2). */
+  resume(items: QueueItem[], index: number, position: number): void {
+    useQueueStore.getState().setQueue(items, index);
+    const item = useQueueStore.getState().current();
+    if (!item) return;
+    usePlayerStore.getState().setStatus("paused");
+    usePlayerStore.getState().setPosition(position);
+    usePlayerStore.getState().setDuration((item.durationMs ?? 0) / 1000);
+    this.pendingCue = { videoId: item.videoId, position };
+    // PlayerHost mounts because status left "idle"; onReady cues (no autoplay).
+  }
+
+  private async loadCurrent(): Promise<void> {
+    const item = useQueueStore.getState().current();
+    if (!item || !this.player) return;
+    this.retriedVideo = null;
+    usePlayerStore.getState().setStatus("loading");
+    usePlayerStore.getState().setPosition(0);
+    usePlayerStore.getState().setDuration((item.durationMs ?? 0) / 1000);
+    this.player.loadVideoById(item.videoId);
+    setMediaSession(item, {
+      play: () => this.play(),
+      pause: () => this.pause(),
+      next: () => this.next(),
+      prev: () => this.prev(),
+      seek: (t) => this.seek(t),
+    });
+    await this.reporter.begin(item, this.currentSource, item.sourceRef);
+    this.startPolling();
+  }
+
+  play(): void {
+    this.player?.playVideo();
+  }
+
+  pause(): void {
+    this.player?.pauseVideo();
+  }
+
+  togglePlay(): void {
+    const { status } = usePlayerStore.getState();
+    if (status === "playing" || status === "buffering") this.pause();
+    else this.play();
+  }
+
+  async next(auto = false): Promise<void> {
+    await this.reporter.finish(auto ? "completed" : "next");
+    const nextItem = useQueueStore.getState().next(auto);
+    if (nextItem === null) {
+      usePlayerStore.getState().setStatus("ended");
+      return;
+    }
+    void this.loadCurrent();
+  }
+
+  async prev(): Promise<void> {
+    const pos = usePlayerStore.getState().position;
+    const result = useQueueStore.getState().prev(pos);
+    if (result === "restart") {
+      this.seek(0);
+      this.play();
+      return;
+    }
+    if (result === null) return;
+    await this.reporter.finish("prev");
+    void this.loadCurrent();
+  }
+
+  seek(seconds: number): void {
+    this.player?.seekTo(seconds, true);
+    usePlayerStore.getState().setPosition(seconds);
+  }
+
+  setVolume(v: number): void {
+    usePlayerStore.getState().setVolume(v);
+    this.player?.setVolume(v);
+  }
+
+  toggleMute(): void {
+    const next = !usePlayerStore.getState().muted;
+    usePlayerStore.getState().toggleMute();
+    if (next) this.player?.mute();
+    else this.player?.unMute();
+  }
+
+  // --- YT events -------------------------------------------------------------
+
+  private onStateChange(state: number): void {
+    const store = usePlayerStore.getState();
+    switch (state) {
+      case YT_STATE.PLAYING: {
+        store.setStatus("playing");
+        store.setAutoplayBlocked(false);
+        // Resumed-from-cue playback has no event yet; start one.
+        if (!this.reporter.active) {
+          const item = useQueueStore.getState().current();
+          if (item) void this.reporter.begin(item, this.currentSource, item.sourceRef);
+        }
+        this.reporter.markPlaying();
+        break;
+      }
+      case YT_STATE.CUED:
+        store.setStatus("paused");
+        break;
+      case YT_STATE.PAUSED:
+        store.setStatus("paused");
+        this.reporter.markStopped();
+        break;
+      case YT_STATE.BUFFERING:
+        store.setStatus("buffering");
+        this.reporter.markStopped();
+        break;
+      case YT_STATE.ENDED:
+        this.reporter.markStopped();
+        void this.next(true);
+        break;
+    }
+  }
+
+  private async onError(code: number): Promise<void> {
+    const item = useQueueStore.getState().current();
+    if (!item) return;
+
+    if (RETRYABLE_ONCE.has(code) && this.retriedVideo !== item.videoId) {
+      this.retriedVideo = item.videoId;
+      this.player?.loadVideoById(item.videoId);
+      return;
+    }
+
+    if (YT_UNPLAYABLE.has(code) || code === 2 || code === 5) {
+      try {
+        const nextSrc = await api<{ video_id: string | null; kind: string | null }>(
+          `/tracks/${item.trackId}/source-failed`,
+          { method: "POST", body: JSON.stringify({ video_id: item.videoId, code }) },
+        );
+        if (nextSrc.video_id) {
+          item.videoId = nextSrc.video_id;
+          this.player?.loadVideoById(nextSrc.video_id);
+          return;
+        }
+      } catch {
+        /* fall through to skip */
+      }
+    }
+    usePlayerStore.getState().setStatus("error");
+    void this.next(false);
+  }
+
+  // --- time polling ----------------------------------------------------------
+
+  private startPolling(): void {
+    if (this.pollTimer) return;
+    this.pollTimer = setInterval(() => {
+      if (!this.player) return;
+      const store = usePlayerStore.getState();
+      if (store.status === "playing") {
+        const t = this.player.getCurrentTime();
+        const d = this.player.getDuration();
+        store.setPosition(t);
+        if (d && d !== store.duration) store.setDuration(d);
+        store.setBuffered(this.player.getVideoLoadedFraction());
+        setPositionState(d, t);
+      }
+    }, 250);
+  }
+}
+
+export const controller = new PlayerController();
+
+/** Build a QueueItem from a search/track result. */
+export function toQueueItem(r: {
+  id: string;
+  video_id?: string | null;
+  title: string | null;
+  artists?: string[];
+  thumbnail?: string | null;
+  duration_ms?: number | null;
+}): QueueItem | null {
+  if (!r.video_id) return null;
+  return {
+    uid: `${r.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    trackId: r.id,
+    videoId: r.video_id,
+    title: r.title ?? "Unknown",
+    artists: r.artists ?? [],
+    thumbnail: r.thumbnail ?? null,
+    durationMs: r.duration_ms ?? null,
+    source: "search",
+  };
+}

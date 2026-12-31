@@ -5,6 +5,14 @@ import { BRAND_NAME } from "@/design/brand";
 import { spring } from "@/design/motion";
 import { useAuth, useLogout } from "@/features/auth/useAuth";
 import SearchScreen from "@/features/search/SearchScreen";
+import PlayerHost from "@/features/player/PlayerHost";
+import MiniPlayer from "@/features/player/MiniPlayer";
+import NowPlaying from "@/features/player/NowPlaying";
+import {
+  useKeyboardShortcuts,
+  useSessionPersistence,
+  useSessionResume,
+} from "@/features/player/hooks";
 
 type Tab = "home" | "search" | "library";
 
@@ -28,6 +36,10 @@ export default function Shell() {
   const { user } = useAuth();
   const logout = useLogout();
   const [tab, setTab] = useState<Tab>("search");
+
+  useSessionResume();
+  useSessionPersistence();
+  useKeyboardShortcuts(() => setTab("search"));
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col bg-bg text-text">
@@ -53,6 +65,10 @@ export default function Shell() {
 
         {tab === "search" ? <SearchScreen /> : <Placeholder tab={tab} />}
       </main>
+
+      <PlayerHost />
+      <MiniPlayer />
+      <NowPlaying />
 
       <nav
         className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-bg/80 backdrop-blur"
