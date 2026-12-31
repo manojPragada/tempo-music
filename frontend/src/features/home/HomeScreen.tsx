@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { useAuth } from "@/features/auth/useAuth";
 import { greeting } from "@/features/shell/greeting";
 import { controller, toQueueItem } from "@/features/player/controller";
-import { libraryApi } from "@/features/library/api";
+import { homeApi } from "@/features/home/api";
 import type { SearchResultItem } from "@/features/search/api";
 
 type Track = SearchResultItem & { liked?: boolean };
@@ -15,7 +15,11 @@ type Track = SearchResultItem & { liked?: boolean };
 export default function HomeScreen() {
   const { user } = useAuth();
   const name = user?.display_name ?? user?.username ?? "";
-  const { data, isLoading } = useQuery({ queryKey: ["library"], queryFn: libraryApi.get });
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["home"],
+    queryFn: homeApi.get,
+  });
+  const shelves = data?.shelves ?? [];
 
   function playFrom(list: Track[], index: number, shuffle = false) {
     const q = list
@@ -33,33 +37,35 @@ export default function HomeScreen() {
         <h1 className="text-3xl font-bold tracking-tight">{name}</h1>
       </div>
 
-      {isLoading && <ShelfSkeleton count={2} />}
+      {isLoading && <ShelfSkeleton count={3} />}
 
-      {!isLoading && data && (
+      {isError && (
+        <p className="py-16 text-center text-sm text-text-tertiary">
+          Couldn&apos;t load your Home right now. Pull to refresh.
+        </p>
+      )}
+
+      {!isLoading && !isError && (
         <>
-          {data.recent.length > 0 && (
+          {shelves.map((shelf, s) => (
             <Shelf
-              title="Jump back in"
+              key={shelf.key}
+              title={shelf.title}
               action={
-                <button
-                  onClick={() => playFrom(data.recent, 0, true)}
-                  className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-text"
-                >
-                  <Shuffle size={14} /> Shuffle
-                </button>
+                s === 0 ? (
+                  <button
+                    onClick={() => playFrom(shelf.tracks, 0, true)}
+                    className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-text"
+                  >
+                    <Shuffle size={14} /> Shuffle
+                  </button>
+                ) : undefined
               }
-              items={data.recent}
-              onPlay={(i) => playFrom(data.recent, i)}
+              items={shelf.tracks}
+              onPlay={(i) => playFrom(shelf.tracks, i)}
             />
-          )}
-          {data.liked.length > 0 && (
-            <Shelf
-              title="Songs you like"
-              items={data.liked}
-              onPlay={(i) => playFrom(data.liked, i)}
-            />
-          )}
-          {data.recent.length === 0 && data.liked.length === 0 && (
+          ))}
+          {shelves.length === 0 && (
             <p className="py-16 text-center text-sm text-text-tertiary">
               Play something from Search to start building your library.
             </p>

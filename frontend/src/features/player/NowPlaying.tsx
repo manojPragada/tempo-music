@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AudioLines,
+  Ban,
   ChevronDown,
   Disc3,
   Maximize2,
@@ -26,6 +27,7 @@ import { useAuth } from "@/features/auth/useAuth";
 import { useToast } from "@/components/toastStore";
 import { Avatar } from "@/components/Avatar";
 import { libraryApi } from "@/features/library/api";
+import { recsApi } from "@/features/home/api";
 import { LikeButton } from "@/features/library/LikeButton";
 import { controller } from "./controller";
 import { usePlayerStore } from "./playerStore";
@@ -118,6 +120,16 @@ export default function NowPlaying() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["track", current?.trackId] });
       void qc.invalidateQueries({ queryKey: ["library"] });
+    },
+  });
+
+  const notInterested = useMutation({
+    mutationFn: () => recsApi.feedback(current!.trackId, "not_interested"),
+    onSuccess: () => {
+      showToast("We'll show less like this");
+      setMenuOpen(false);
+      void qc.invalidateQueries({ queryKey: ["home"] });
+      void controller.next(false);
     },
   });
 
@@ -420,6 +432,11 @@ export default function NowPlaying() {
                           onClick={() => navigate(`/artist/${artistId}`)}
                         />
                       )}
+                      <MenuItem
+                        icon={Ban}
+                        label="Not interested"
+                        onClick={() => notInterested.mutate()}
+                      />
                     </div>
                   ) : (
                     <div className="max-h-72 overflow-y-auto py-1">

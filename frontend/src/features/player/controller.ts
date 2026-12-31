@@ -16,6 +16,7 @@ class PlayerController {
   private retriedVideo: string | null = null;
   private pendingLoad = false;
   private pendingCue: { videoId: string; position: number } | null = null;
+  private radioFilling = false;
 
   get ready(): boolean {
     return this.player !== null;
@@ -121,10 +122,47 @@ class PlayerController {
     await this.reporter.finish(auto ? "completed" : "next");
     const nextItem = useQueueStore.getState().next(auto);
     if (nextItem === null) {
+      // Queue exhausted — extend it with an autoplay radio seeded by the last
+      // track, so playback keeps going (§8.6).
+      if (await this.fillRadio()) {
+        const n = useQueueStore.getState().next(auto);
+        if (n) {
+          this.currentSource = "radio";
+          void this.loadCurrent();
+          return;
+        }
+      }
       usePlayerStore.getState().setStatus("ended");
       return;
     }
     void this.loadCurrent();
+  }
+
+  /** Append recommended tracks after the current one. Returns true if any were
+   * added. Deduped against what is already queued; guarded against re-entry. */
+  private async fillRadio(): Promise<boolean> {
+    if (this.radioFilling) return false;
+    const seed = useQueueStore.getState().current();
+    if (!seed) return false;
+    this.radioFilling = true;
+    try {
+      const res = await api<{ tracks: Parameters<typeof toQueueItem>[0][] }>(
+        `/recs/up-next?seed=${encodeURIComponent(seed.trackId)}`,
+      );
+      const existing = new Set(useQueueStore.getState().queue.map((q) => q.trackId));
+      const items = res.tracks
+        .map((t) => toQueueItem(t))
+        .filter((x): x is QueueItem => x !== null && !existing.has(x.trackId));
+      for (const it of items) {
+        it.source = "radio";
+        useQueueStore.getState().addToQueue(it);
+      }
+      return items.length > 0;
+    } catch {
+      return false;
+    } finally {
+      this.radioFilling = false;
+    }
   }
 
   async prev(): Promise<void> {

@@ -21,9 +21,11 @@ from app.api import admin
 from app.api import albums as albums_api
 from app.api import artists as artists_api
 from app.api import events as events_api
+from app.api import home as home_api
 from app.api import images as images_api
 from app.api import library as library_api
 from app.api import playlists as playlists_api
+from app.api import recs as recs_api
 from app.api import search as search_api
 from app.api import tracks as tracks_api
 from app.auth import routes as auth_routes
@@ -116,6 +118,8 @@ def create_app() -> FastAPI:
     app.include_router(events_api.router, prefix="/api")
     app.include_router(playlists_api.router, prefix="/api")
     app.include_router(library_api.router, prefix="/api")
+    app.include_router(home_api.router, prefix="/api")
+    app.include_router(recs_api.router, prefix="/api")
     app.include_router(images_api.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
 
