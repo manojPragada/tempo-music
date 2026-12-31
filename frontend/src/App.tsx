@@ -9,6 +9,8 @@ import LibraryScreen from "./features/library/LibraryScreen";
 import PlaylistScreen from "./features/library/PlaylistScreen";
 import LikedScreen from "./features/library/LikedScreen";
 import FollowingScreen from "./features/library/FollowingScreen";
+import ArtistScreen from "./features/artist/ArtistScreen";
+import AlbumScreen from "./features/album/AlbumScreen";
 
 export default function App() {
   const { isLoading, isAuthenticated } = useAuth();
@@ -31,6 +33,8 @@ export default function App() {
         <Route path="library" element={<LibraryScreen />} />
         <Route path="liked" element={<LikedScreen />} />
         <Route path="following" element={<FollowingScreen />} />
+        <Route path="artist/:id" element={<ArtistScreen />} />
+        <Route path="album/:id" element={<AlbumScreen />} />
         <Route path="playlist/:id" element={<PlaylistScreen />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

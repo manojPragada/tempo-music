@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
 import { Thumb } from "@/components/Thumb";
 import { libraryApi } from "./api";
 
 export default function FollowingScreen() {
+  const navigate = useNavigate();
   const { data, isLoading } = useQuery({ queryKey: ["library"], queryFn: libraryApi.get });
   const artists = data?.artists ?? [];
 
@@ -19,13 +21,14 @@ export default function FollowingScreen() {
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         {artists.map((a) => (
-          <div
+          <button
             key={a.id}
+            onClick={() => navigate(`/artist/${a.id}`)}
             className="flex flex-col items-center gap-3 rounded-xl p-4 text-center transition-colors hover:bg-surface-2"
           >
             <Thumb src={a.thumbnail} kind="artist" size={128} />
             <p className="w-full truncate text-sm font-medium">{a.name ?? "Unknown"}</p>
-          </div>
+          </button>
         ))}
       </div>
     </div>

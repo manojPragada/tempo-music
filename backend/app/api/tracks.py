@@ -11,6 +11,7 @@ from app.config import get_settings
 from app.db.models import (
     Album,
     Artist,
+    Follow,
     Rating,
     SearchDoc,
     Track,
@@ -37,6 +38,7 @@ class TrackOut(BaseModel):
     id: str
     title: str | None
     artists: list[str]
+    artist_ids: list[str]
     album: str | None
     album_id: str | None
     duration_ms: int | None
@@ -44,6 +46,7 @@ class TrackOut(BaseModel):
     thumbnail: str | None
     sources: list[SourceOut]
     liked: bool
+    following: bool  # following the primary artist
     has_lyrics: bool
 
 
@@ -111,10 +114,22 @@ def get_track(
         if doc and doc.artists:
             artists = doc.artists.split(", ")
 
+    artist_ids = list(
+        db.execute(
+            select(TrackArtist.artist_id)
+            .where(TrackArtist.track_id == track_id)
+            .order_by(TrackArtist.position)
+        ).scalars()
+    )
+    following = bool(
+        artist_ids and db.get(Follow, (user.id, artist_ids[0])) is not None
+    )
+
     return TrackOut(
         id=track.id,
         title=track.title,
         artists=artists,
+        artist_ids=artist_ids,
         album=album_title,
         album_id=track.album_id,
         duration_ms=track.duration_ms,
@@ -130,6 +145,7 @@ def get_track(
             for s in sources
         ],
         liked=liked,
+        following=following,
         has_lyrics=False,  # Phase 7
     )
 

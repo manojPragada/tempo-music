@@ -86,11 +86,11 @@ export default function PlayerBar() {
       <motion.div
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="absolute inset-x-3 bottom-[calc(var(--safe-bottom)+56px)] z-30 md:hidden"
+        className="absolute inset-x-0 bottom-[calc(var(--safe-bottom)+56px)] z-30 md:hidden"
       >
         <div
           {...bind()}
-          className="relative flex touch-pan-y items-center gap-3 overflow-hidden rounded-card border border-hairline bg-surface-2/90 p-2 backdrop-blur"
+          className="relative flex touch-pan-y items-center gap-3 overflow-hidden border-t border-hairline bg-surface-1/95 px-3 py-2.5 backdrop-blur"
         >
           <MiniProgress />
         <button

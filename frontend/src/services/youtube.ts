@@ -20,6 +20,7 @@ export interface YTPlayer {
   getDuration(): number;
   getVideoLoadedFraction(): number;
   getPlayerState(): number;
+  setSize(width: number, height: number): void;
 }
 
 export const YT_STATE = {

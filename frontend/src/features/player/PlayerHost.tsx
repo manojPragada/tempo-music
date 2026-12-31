@@ -27,9 +27,10 @@ export default function PlayerHost() {
     }
   }, [idle]);
 
-  // Measure the Now Playing left-pane slot on desktop so the video fills it.
+  // Measure the Now Playing player slot so the iframe fills it exactly on both
+  // mobile (16:9) and desktop (left pane).
   useEffect(() => {
-    if (!open || !isDesktop) {
+    if (!open) {
       setRect(null);
       return;
     }
@@ -39,38 +40,53 @@ export default function PlayerHost() {
     };
     measure();
     const raf = requestAnimationFrame(measure);
-    const timer = setInterval(measure, 500);
+    // Re-measure briefly while the open transition settles, then stop; resize
+    // is handled by the listener below so we don't churn the main thread.
+    const timer = setInterval(measure, 250);
+    const stop = setTimeout(() => clearInterval(timer), 1500);
     window.addEventListener("resize", measure);
     return () => {
       cancelAnimationFrame(raf);
       clearInterval(timer);
+      clearTimeout(stop);
       window.removeEventListener("resize", measure);
     };
-  }, [open, isDesktop]);
+  }, [open]);
 
   if (idle) return null;
 
-  const docked = {
-    top: "auto",
-    bottom: "calc(var(--safe-bottom) + 136px)",
-    right: "16px",
-    left: "auto",
-    x: 0,
-    width: 200,
-    height: 200,
-  };
-  const mobileExpanded = {
-    top: "calc(var(--safe-top) + 72px)",
+  const docked = isDesktop
+    ? {
+        top: "auto",
+        bottom: "calc(var(--safe-bottom) + 96px)",
+        left: "28px",
+        right: "auto",
+        x: 0,
+        width: 200,
+        height: 200,
+      }
+    : {
+        top: "auto",
+        bottom: "calc(var(--safe-bottom) + 136px)",
+        right: "16px",
+        left: "auto",
+        x: 0,
+        width: 200,
+        height: 200,
+      };
+  // Fallback used only for the first frame before the slot is measured.
+  const expandedFallback = {
+    top: "calc(var(--safe-top) + 64px)",
     left: "50%",
     x: "-50%",
-    width: "min(90%, 400px)",
-    height: "min(90%, 400px)",
+    width: "min(92%, 440px)",
+    height: "min(52vw, 248px)",
   };
-  const desktopExpanded = rect
+  const expanded = rect
     ? { top: rect.top, left: rect.left, right: "auto", x: 0, width: rect.width, height: rect.height }
-    : mobileExpanded;
+    : expandedFallback;
 
-  const style = open ? (isDesktop ? desktopExpanded : mobileExpanded) : docked;
+  const style = open ? expanded : docked;
 
   return (
     <>
@@ -81,16 +97,24 @@ export default function PlayerHost() {
           onClick={() => setOpen(true)}
           aria-label="Open now playing"
           className="absolute z-[46] flex items-center gap-1 rounded-full bg-surface-1/90 px-2.5 py-1 text-[11px] font-medium text-text-secondary shadow-lg backdrop-blur transition-colors hover:text-text"
-          style={{ right: "16px", bottom: "calc(var(--safe-bottom) + 344px)" }}
+          style={
+            isDesktop
+              ? { left: "28px", bottom: "calc(var(--safe-bottom) + 304px)" }
+              : { right: "16px", bottom: "calc(var(--safe-bottom) + 344px)" }
+          }
         >
           <Maximize2 size={12} /> Expand
         </button>
       )}
       <motion.div
-        className="absolute z-[46] overflow-hidden rounded-2xl bg-black shadow-2xl"
+        className="player-host-frame absolute z-[46] overflow-hidden rounded-2xl bg-black shadow-2xl"
         animate={style}
         transition={spring.sheet}
         ref={targetRef}
+        onAnimationComplete={() => {
+          const r = targetRef.current?.getBoundingClientRect();
+          if (r) controller.syncSize(Math.round(r.width), Math.round(r.height));
+        }}
       >
         {/* YT replaces this node with the iframe; it stays mounted for the app's life. */}
         <div className="size-full" />

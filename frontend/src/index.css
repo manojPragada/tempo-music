@@ -83,6 +83,16 @@
     }
   }
 
+  /* Keep the YouTube iframe filling its (resizable) host box, not its
+     creation-time size, so the video never sits boxed inside the slot. */
+  .player-host-frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    border: 0;
+  }
+
   /* Dancing equalizer bars for the now-playing row */
   .eq-bar {
     width: 2px;

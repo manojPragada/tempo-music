@@ -55,4 +55,29 @@ export const libraryApi = {
   setRating: (trackId: string, value: number) =>
     api<void>(`/ratings/${trackId}`, { method: "PUT", body: JSON.stringify({ value }) }),
   clearRating: (trackId: string) => api<void>(`/ratings/${trackId}`, { method: "DELETE" }),
+  follow: (artistId: string) => api<void>(`/follows/${artistId}`, { method: "PUT" }),
+  unfollow: (artistId: string) => api<void>(`/follows/${artistId}`, { method: "DELETE" }),
+};
+
+export interface ArtistDetail {
+  id: string;
+  name: string | null;
+  image: string | null;
+  following: boolean;
+  tags: string[];
+  tracks: SearchResultItem[];
+}
+
+export interface AlbumDetail {
+  id: string;
+  title: string | null;
+  artists: string[];
+  year: number | null;
+  artwork: string | null;
+  tracks: SearchResultItem[];
+}
+
+export const catalogApi = {
+  getArtist: (id: string) => api<ArtistDetail>(`/artists/${id}`),
+  getAlbum: (id: string) => api<AlbumDetail>(`/albums/${id}`),
 };

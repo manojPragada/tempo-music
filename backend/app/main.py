@@ -18,6 +18,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import admin
+from app.api import albums as albums_api
+from app.api import artists as artists_api
 from app.api import events as events_api
 from app.api import images as images_api
 from app.api import library as library_api
@@ -109,6 +111,8 @@ def create_app() -> FastAPI:
     app.include_router(auth_routes.router, prefix="/api")
     app.include_router(search_api.router, prefix="/api")
     app.include_router(tracks_api.router, prefix="/api")
+    app.include_router(artists_api.router, prefix="/api")
+    app.include_router(albums_api.router, prefix="/api")
     app.include_router(events_api.router, prefix="/api")
     app.include_router(playlists_api.router, prefix="/api")
     app.include_router(library_api.router, prefix="/api")

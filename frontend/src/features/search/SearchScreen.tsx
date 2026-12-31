@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
+import { useNavigate } from "react-router";
 import { Search, X } from "lucide-react";
 import { dur, ease, stagger } from "@/design/motion";
 import { ApiException } from "@/services/api";
@@ -182,6 +183,7 @@ function ResultList({ items }: { items: SearchResultItem[] }) {
 }
 
 function ResultRow({ item, onPlay }: { item: SearchResultItem; onPlay: () => void }) {
+  const navigate = useNavigate();
   const subtitle =
     item.type === "track"
       ? (item.artists ?? []).join(", ")
@@ -192,9 +194,8 @@ function ResultRow({ item, onPlay }: { item: SearchResultItem; onPlay: () => voi
   return (
     <button
       type="button"
-      onClick={isTrack ? onPlay : undefined}
-      disabled={!isTrack}
-      className="flex w-full items-center gap-3 rounded-row px-1 py-2 text-left transition-colors enabled:hover:bg-surface-2 disabled:cursor-default"
+      onClick={isTrack ? onPlay : () => navigate(`/${item.type}/${item.id}`)}
+      className="flex w-full items-center gap-3 rounded-row px-1 py-2 text-left transition-colors hover:bg-surface-2"
     >
       <Thumb src={item.thumbnail} kind={item.type} size={48} />
       <div className="min-w-0 flex-1">

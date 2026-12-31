@@ -1,25 +1,31 @@
 import { useState } from "react";
 import { useDrag } from "@use-gesture/react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AudioLines,
   ChevronDown,
+  Disc3,
   Maximize2,
+  MoreVertical,
   Pause,
   Play,
+  Plus,
   Repeat,
   Repeat1,
   Shuffle,
   SkipBack,
   SkipForward,
+  User,
 } from "lucide-react";
-import { spring } from "@/design/motion";
 import { api } from "@/services/api";
 import { proxied } from "@/services/images";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useAuth } from "@/features/auth/useAuth";
+import { useToast } from "@/components/toastStore";
 import { Avatar } from "@/components/Avatar";
+import { libraryApi } from "@/features/library/api";
 import { LikeButton } from "@/features/library/LikeButton";
 import { controller } from "./controller";
 import { usePlayerStore } from "./playerStore";
@@ -71,12 +77,78 @@ export default function NowPlaying() {
   const playing = status === "playing" || status === "buffering";
   const RepeatIcon = repeat === "one" ? Repeat1 : Repeat;
 
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const showToast = useToast((s) => s.show);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pickPlaylist, setPickPlaylist] = useState(false);
+
   const likedQuery = useQuery({
     queryKey: ["track", current?.trackId],
-    queryFn: () => api<{ liked: boolean }>(`/tracks/${current!.trackId}`),
+    queryFn: () =>
+      api<{
+        liked: boolean;
+        following: boolean;
+        artist_ids: string[];
+        album_id: string | null;
+      }>(`/tracks/${current!.trackId}`),
     enabled: !!current && open,
     staleTime: 30_000,
   });
+  const artistId = likedQuery.data?.artist_ids?.[0];
+  const albumId = likedQuery.data?.album_id;
+
+  const playlists = useQuery({
+    queryKey: ["playlists"],
+    queryFn: libraryApi.listPlaylists,
+    enabled: menuOpen,
+  });
+  const addToPlaylist = useMutation({
+    mutationFn: (playlistId: string) =>
+      libraryApi.addItems(playlistId, current ? [current.trackId] : []),
+    onSuccess: () => {
+      showToast("Added to playlist");
+      setMenuOpen(false);
+      setPickPlaylist(false);
+    },
+  });
+  const follow = useMutation({
+    mutationFn: () =>
+      likedQuery.data?.following ? libraryApi.unfollow(artistId!) : libraryApi.follow(artistId!),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["track", current?.trackId] });
+      void qc.invalidateQueries({ queryKey: ["library"] });
+    },
+  });
+
+  function closeMenu() {
+    setMenuOpen(false);
+    setPickPlaylist(false);
+  }
+
+  const FollowPill = () =>
+    artistId ? (
+      <button
+        onClick={() => follow.mutate()}
+        className={`rounded-full border px-3 py-0.5 text-xs font-semibold transition-colors ${
+          likedQuery.data?.following
+            ? "border-accent text-accent"
+            : "border-text-tertiary text-text-secondary hover:text-text"
+        }`}
+      >
+        {likedQuery.data?.following ? "Following" : "Follow"}
+      </button>
+    ) : null;
+
+  const MenuButton = () => (
+    <button
+      onClick={() => setMenuOpen((v) => !v)}
+      aria-label="More options"
+      className="grid size-9 place-items-center rounded-full text-text-secondary transition-colors hover:bg-surface-2 hover:text-text"
+    >
+      <MoreVertical size={22} />
+    </button>
+  );
 
   const tintRgb = useArtworkColor(proxied(current?.thumbnail, 128));
   const tint = tintRgb ? `${tintRgb[0]},${tintRgb[1]},${tintRgb[2]}` : null;
@@ -168,10 +240,10 @@ export default function NowPlaying() {
     <AnimatePresence>
       {open && current && (
         <motion.div
-          initial={{ y: isDesktop ? 0 : "100%", opacity: isDesktop ? 0 : 1 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: isDesktop ? 0 : "100%", opacity: isDesktop ? 0 : 1 }}
-          transition={spring.sheet}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
           className="absolute inset-0 z-[45] flex flex-col bg-bg"
           style={{
             paddingTop: "var(--safe-top)",
@@ -199,8 +271,9 @@ export default function NowPlaying() {
                       <Maximize2 size={13} /> Full Screen
                     </button>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <AudioLines size={18} className="text-accent" />
+                    <MenuButton />
                     <Avatar name={displayName} size={32} />
                   </div>
                 </div>
@@ -212,7 +285,12 @@ export default function NowPlaying() {
                     <div className="mt-4 flex items-end justify-between gap-4">
                       <div className="min-w-0">
                         <h2 className="truncate text-2xl font-bold tracking-tight">{current.title}</h2>
-                        <p className="mt-1 truncate text-text-secondary">{current.artists.join(", ")}</p>
+                        <div className="mt-1 flex items-center gap-2">
+                          <span className="min-w-0 truncate text-text-secondary">
+                            {current.artists.join(", ")}
+                          </span>
+                          <FollowPill />
+                        </div>
                       </div>
                       <LikeButton trackId={current.trackId} liked={likedQuery.data?.liked ?? false} size={26} />
                     </div>
@@ -276,32 +354,121 @@ export default function NowPlaying() {
                 <span className="text-xs font-semibold uppercase tracking-widest text-text-tertiary">
                   Now Playing
                 </span>
-                <span className="w-9" />
+                <MenuButton />
               </div>
+              {/* Big video fills the upper area */}
               <div
                 {...bindArt()}
-                className="mx-auto mt-2 aspect-square w-[min(86vw,420px)] shrink-0 touch-pan-y rounded-2xl"
-                aria-hidden
-              />
-              <div className="mx-auto mt-auto w-full max-w-md px-6 pb-6">
+                className="flex min-h-0 flex-1 touch-pan-y items-center justify-center px-5 pt-2"
+              >
+                <div
+                  id="np-player-slot"
+                  className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-2xl"
+                />
+              </div>
+
+              {/* Controls pinned to the bottom, thumb-reachable */}
+              <div className="px-5 pb-6">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="truncate text-xl font-bold">{current.title}</h2>
-                    <p className="mt-1 truncate text-text-secondary">{current.artists.join(", ")}</p>
+                    <h2 className="truncate text-2xl font-bold">{current.title}</h2>
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="min-w-0 truncate text-text-secondary">
+                        {current.artists.join(", ")}
+                      </span>
+                      <FollowPill />
+                    </div>
                   </div>
                   <LikeButton trackId={current.trackId} liked={likedQuery.data?.liked ?? false} size={24} />
                 </div>
-                <div className="mt-5">
+                <div className="mt-6">
                   <Progress />
                 </div>
-                <div className="mt-4">
+                <div className="mt-7">
                   <Transport />
                 </div>
               </div>
             </>
           )}
+
+          {/* Options menu (3-dot) */}
+          <AnimatePresence>
+            {menuOpen && (
+              <>
+                <div className="absolute inset-0 z-[48]" onClick={closeMenu} />
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute right-4 top-16 z-[49] w-60 overflow-hidden rounded-xl border border-hairline bg-surface-1 shadow-2xl md:right-10"
+                >
+                  {!pickPlaylist ? (
+                    <div className="py-1">
+                      <MenuItem icon={Plus} label="Add to playlist" onClick={() => setPickPlaylist(true)} />
+                      {albumId && (
+                        <MenuItem
+                          icon={Disc3}
+                          label="Go to album"
+                          onClick={() => navigate(`/album/${albumId}`)}
+                        />
+                      )}
+                      {artistId && (
+                        <MenuItem
+                          icon={User}
+                          label="Go to artist"
+                          onClick={() => navigate(`/artist/${artistId}`)}
+                        />
+                      )}
+                    </div>
+                  ) : (
+                    <div className="max-h-72 overflow-y-auto py-1">
+                      <button
+                        onClick={() => setPickPlaylist(false)}
+                        className="w-full px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-text-tertiary hover:text-text"
+                      >
+                        ‹ Playlists
+                      </button>
+                      {playlists.data?.length === 0 && (
+                        <p className="px-4 py-3 text-sm text-text-tertiary">No playlists yet.</p>
+                      )}
+                      {playlists.data?.map((p) => (
+                        <button
+                          key={p.id}
+                          onClick={() => addToPlaylist.mutate(p.id)}
+                          className="block w-full truncate px-4 py-2.5 text-left text-sm transition-colors hover:bg-surface-2"
+                        >
+                          {p.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+function MenuItem({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: typeof Plus;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-surface-2"
+    >
+      <Icon size={17} className="text-text-secondary" />
+      {label}
+    </button>
   );
 }

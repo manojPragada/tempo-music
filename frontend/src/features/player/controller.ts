@@ -152,6 +152,12 @@ class PlayerController {
     usePlayerStore.getState().setPosition(seconds);
   }
 
+  /** Tell the embedded player to relayout to its container's current size, so
+   * the video fills the box instead of keeping its creation-time dimensions. */
+  syncSize(width: number, height: number): void {
+    if (width > 0 && height > 0) this.player?.setSize(width, height);
+  }
+
   setVolume(v: number): void {
     usePlayerStore.getState().setVolume(v);
     this.player?.setVolume(v);
