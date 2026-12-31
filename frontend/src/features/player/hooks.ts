@@ -9,7 +9,7 @@ export function useSessionResume(): void {
   useEffect(() => {
     const saved = loadSession();
     if (saved && useQueueStore.getState().queue.length === 0) {
-      controller.resume(saved.queue, saved.index, saved.position);
+      controller.resume(saved.queue, saved.index);
       useQueueStore.setState({ shuffle: saved.shuffle, repeat: saved.repeat });
     }
   }, []);

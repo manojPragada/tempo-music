@@ -15,7 +15,10 @@ class PlayerController {
   private currentSource = "queue";
   private retriedVideo: string | null = null;
   private pendingLoad = false;
-  private pendingCue: { videoId: string; position: number } | null = null;
+  // Set by resume(): the queue is restored but no video is cued. The first
+  // play() then loads the current track fresh (loadVideoById), which is the
+  // proven path — cueVideoById can spuriously fire onError → skip.
+  private needsLoad = false;
   private radioFilling = false;
 
   get ready(): boolean {
@@ -31,12 +34,6 @@ class PlayerController {
         if (this.pendingLoad) {
           this.pendingLoad = false;
           void this.loadCurrent();
-        } else if (this.pendingCue) {
-          const { videoId, position } = this.pendingCue;
-          this.pendingCue = null;
-          this.player?.cueVideoById(videoId);
-          if (position > 0) this.player?.seekTo(position, true);
-          this.startPolling();
         }
       },
       onStateChange: (s) => this.onStateChange(s),
@@ -73,21 +70,21 @@ class PlayerController {
     this.playQueue([item], 0, source);
   }
 
-  /** Restore a saved session paused ("Resume where you left off", §10.2). */
-  resume(items: QueueItem[], index: number, position: number): void {
+  /** Restore a saved session, cued and paused. We deliberately cue at 0 and do
+   * NOT seek: calling seekTo on a freshly cued video makes YouTube start playing
+   * on its own (and, with a restored position, could fire a spurious ENDED and
+   * skip the track). The queue + current track are restored; playback waits for
+   * the user to press play. */
+  resume(items: QueueItem[], index: number): void {
     useQueueStore.getState().setQueue(items, index);
     const item = useQueueStore.getState().current();
     if (!item) return;
-    // Clamp the restored position so we never seek at/after the end — doing so
-    // makes the cued video fire ENDED the moment it plays and skip the track.
-    const durSec = (item.durationMs ?? 0) / 1000;
-    const safePos =
-      durSec > 15 ? Math.max(0, Math.min(position, durSec - 10)) : 0;
     usePlayerStore.getState().setStatus("paused");
-    usePlayerStore.getState().setPosition(safePos);
-    usePlayerStore.getState().setDuration(durSec);
-    this.pendingCue = { videoId: item.videoId, position: safePos };
-    // PlayerHost mounts because status left "idle"; onReady cues (no autoplay).
+    usePlayerStore.getState().setPosition(0);
+    usePlayerStore.getState().setDuration((item.durationMs ?? 0) / 1000);
+    // Don't cue — load on the first play (see needsLoad). PlayerHost mounts
+    // because status left "idle"; the player sits ready with nothing loaded.
+    this.needsLoad = true;
   }
 
   private async loadCurrent(): Promise<void> {
@@ -110,6 +107,14 @@ class PlayerController {
   }
 
   play(): void {
+    // After a session resume nothing is loaded yet: load the current track
+    // fresh on the first play rather than cueing (avoids a spurious skip).
+    if (this.needsLoad) {
+      this.needsLoad = false;
+      if (this.player) void this.loadCurrent();
+      else this.pendingLoad = true;
+      return;
+    }
     this.player?.playVideo();
   }
 
