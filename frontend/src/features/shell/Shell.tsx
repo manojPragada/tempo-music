@@ -15,6 +15,7 @@ import {
   useKeyboardShortcuts,
   useSessionPersistence,
   useSessionResume,
+  useWakeLock,
 } from "@/features/player/hooks";
 
 const NAV: { to: string; label: string; icon: typeof Home; end?: boolean }[] = [
@@ -41,6 +42,7 @@ export default function Shell() {
 
   useSessionResume();
   useSessionPersistence();
+  useWakeLock();
   useKeyboardShortcuts(() => navigate("/search"));
 
   const playlists = useQuery({ queryKey: ["playlists"], queryFn: libraryApi.listPlaylists });
