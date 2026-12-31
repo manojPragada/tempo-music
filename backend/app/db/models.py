@@ -303,3 +303,65 @@ class PlayEvent(Base):
     hour_local: Mapped[int | None] = mapped_column(Integer)
     dow_local: Mapped[int | None] = mapped_column(Integer)
     net_tier: Mapped[str | None] = mapped_column(String)
+
+
+# --------------------------------------------------------------------------- #
+# User library (Phase 4).
+# --------------------------------------------------------------------------- #
+
+
+class Rating(Base):
+    __tablename__ = "ratings"
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    track_id: Mapped[str] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True
+    )
+    value: Mapped[int] = mapped_column(Integer, nullable=False)  # 1 like, -1 dislike
+    at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+
+
+class Follow(Base):
+    __tablename__ = "follows"
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    artist_id: Mapped[str] = mapped_column(
+        ForeignKey("artists.id", ondelete="CASCADE"), primary_key=True
+    )
+    at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+
+
+class Playlist(Base):
+    __tablename__ = "playlists"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    cover_track_id: Mapped[str | None] = mapped_column(String)
+    kind: Mapped[str] = mapped_column(String, default="user")  # user|mix|radio_snapshot|imported
+    created_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+    updated_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+    pinned: Mapped[int] = mapped_column(Integer, default=0)
+
+    items: Mapped[list[PlaylistItem]] = relationship(
+        back_populates="playlist", cascade="all, delete-orphan"
+    )
+
+
+class PlaylistItem(Base):
+    __tablename__ = "playlist_items"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    playlist_id: Mapped[str] = mapped_column(
+        ForeignKey("playlists.id", ondelete="CASCADE"), nullable=False
+    )
+    track_id: Mapped[str] = mapped_column(ForeignKey("tracks.id", ondelete="CASCADE"))
+    position: Mapped[str] = mapped_column(String, nullable=False)  # fractional index
+    added_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+
+    playlist: Mapped[Playlist] = relationship(back_populates="items")

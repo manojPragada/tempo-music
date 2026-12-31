@@ -10,6 +10,7 @@ from app.auth.deps import CsrfDep, CurrentUser, DbDep, _error
 from app.db.models import (
     Album,
     Artist,
+    Rating,
     SearchDoc,
     Track,
     TrackArtist,
@@ -63,10 +64,13 @@ def _sources(db: DbDep, track_id: str) -> list[TrackSource]:
 
 
 @router.get("/{track_id}", response_model=TrackOut)
-def get_track(track_id: str, _user: CurrentUser, db: DbDep) -> TrackOut:
+def get_track(track_id: str, user: CurrentUser, db: DbDep) -> TrackOut:
     track = db.get(Track, track_id)
     if track is None:
         raise _error("not_found", "Track not found.", status.HTTP_404_NOT_FOUND)
+
+    rating = db.get(Rating, (user.id, track_id))
+    liked = rating is not None and rating.value == 1
 
     sources = _sources(db, track_id)
     thumb = None
@@ -107,7 +111,7 @@ def get_track(track_id: str, _user: CurrentUser, db: DbDep) -> TrackOut:
             )
             for s in sources
         ],
-        liked=False,  # Phase 4
+        liked=liked,
         has_lyrics=False,  # Phase 7
     )
 

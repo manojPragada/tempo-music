@@ -1,7 +1,10 @@
 import { useDrag } from "@use-gesture/react";
+import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-react";
 import { spring } from "@/design/motion";
+import { api } from "@/services/api";
+import { LikeButton } from "@/features/library/LikeButton";
 import { controller } from "./controller";
 import { usePlayerStore } from "./playerStore";
 import { useQueueStore } from "./queueStore";
@@ -34,6 +37,13 @@ export default function NowPlaying() {
   const playing = status === "playing" || status === "buffering";
   const RepeatIcon = repeat === "one" ? Repeat1 : Repeat;
 
+  const likedQuery = useQuery({
+    queryKey: ["track", current?.trackId],
+    queryFn: () => api<{ liked: boolean }>(`/tracks/${current!.trackId}`),
+    enabled: !!current && open,
+    staleTime: 30_000,
+  });
+
   return (
     <AnimatePresence>
       {open && current && (
@@ -64,8 +74,13 @@ export default function NowPlaying() {
           />
 
           <div className="mx-auto mt-auto w-full max-w-md px-6 pb-6">
-            <h2 className="truncate text-xl font-bold">{current.title}</h2>
-            <p className="mt-1 truncate text-text-secondary">{current.artists.join(", ")}</p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="truncate text-xl font-bold">{current.title}</h2>
+                <p className="mt-1 truncate text-text-secondary">{current.artists.join(", ")}</p>
+              </div>
+              <LikeButton trackId={current.trackId} liked={likedQuery.data?.liked ?? false} size={24} />
+            </div>
 
             <div className="mt-5">
               <Progress />

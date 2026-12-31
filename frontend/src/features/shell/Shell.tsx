@@ -5,6 +5,8 @@ import { BRAND_NAME } from "@/design/brand";
 import { spring } from "@/design/motion";
 import { useAuth, useLogout } from "@/features/auth/useAuth";
 import SearchScreen from "@/features/search/SearchScreen";
+import LibraryScreen from "@/features/library/LibraryScreen";
+import { Toaster } from "@/components/toast";
 import PlayerHost from "@/features/player/PlayerHost";
 import MiniPlayer from "@/features/player/MiniPlayer";
 import NowPlaying from "@/features/player/NowPlaying";
@@ -63,12 +65,15 @@ export default function Shell() {
           </button>
         </header>
 
-        {tab === "search" ? <SearchScreen /> : <Placeholder tab={tab} />}
+        {tab === "search" && <SearchScreen />}
+        {tab === "library" && <LibraryScreen />}
+        {tab === "home" && <Placeholder tab="home" />}
       </main>
 
       <PlayerHost />
       <MiniPlayer />
       <NowPlaying />
+      <Toaster />
 
       <nav
         className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-bg/80 backdrop-blur"
