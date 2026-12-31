@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, useAnimationControls } from "motion/react";
 import { Eye, EyeOff, Loader2, Music } from "lucide-react";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/design/brand";
 import { spring } from "@/design/motion";
 import { ApiException } from "@/services/api";
+import { SiteFooter } from "@/components/SiteFooter";
 import { login, retryAfterSeconds } from "./api";
 
 export default function LoginScreen() {
@@ -130,14 +130,7 @@ export default function LoginScreen() {
           </button>
         </motion.form>
 
-        <nav className="mt-6 flex justify-center gap-4 text-xs text-text-tertiary">
-          <Link to="/privacy" className="hover:text-text">
-            Privacy
-          </Link>
-          <Link to="/terms" className="hover:text-text">
-            Terms
-          </Link>
-        </nav>
+        <SiteFooter className="mt-6" />
       </motion.div>
     </main>
   );

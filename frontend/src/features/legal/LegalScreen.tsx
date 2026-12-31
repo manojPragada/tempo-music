@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { ChevronLeft } from "lucide-react";
+import { SiteFooter } from "@/components/SiteFooter";
 
 const UPDATED = "December 31, 2026";
 // Replace with how people can reach the owner of this instance.
@@ -20,14 +21,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
         <div className="legal mt-8 space-y-6 text-[15px] leading-relaxed text-text-secondary">
           {children}
         </div>
-        <div className="mt-12 flex gap-4 border-t border-border pt-6 text-sm text-text-tertiary">
-          <Link to="/privacy" className="hover:text-text">
-            Privacy Policy
-          </Link>
-          <Link to="/terms" className="hover:text-text">
-            Terms of Service
-          </Link>
-        </div>
+        <SiteFooter className="mt-12 justify-start border-t border-border pt-6" />
       </div>
     </div>
   );

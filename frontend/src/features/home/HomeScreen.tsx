@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { Music, Play, Shuffle } from "lucide-react";
+import { SiteFooter } from "@/components/SiteFooter";
 import { spring } from "@/design/motion";
 import { proxied } from "@/services/images";
 import { Skeleton } from "@/components/Skeleton";
@@ -73,6 +74,8 @@ export default function HomeScreen() {
           )}
         </>
       )}
+
+      <SiteFooter className="mt-4 pb-4" />
     </div>
   );
 }
