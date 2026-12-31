@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import admin
+from app.api import search as search_api
 from app.auth import routes as auth_routes
 from app.brand import BRAND_NAME
 from app.config import get_settings
@@ -30,8 +31,8 @@ _CSP = (
     "default-src 'self'; "
     "frame-src https://www.youtube.com https://www.youtube-nocookie.com; "
     "script-src 'self' https://www.youtube.com https://s.ytimg.com; "
-    "img-src 'self' data: blob: https://i.ytimg.com https://*.ggpht.com "
-    "https://lh3.googleusercontent.com; "
+    "img-src 'self' data: blob: https://*.ytimg.com https://*.ggpht.com "
+    "https://*.googleusercontent.com; "
     "media-src 'self' https: blob:; "
     "connect-src 'self'; "
     "style-src 'self' 'unsafe-inline'; "
@@ -89,6 +90,7 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(auth_routes.router, prefix="/api")
+    app.include_router(search_api.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
 
     @app.get("/robots.txt", include_in_schema=False)

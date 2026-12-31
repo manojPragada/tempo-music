@@ -1,15 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { motion } from "motion/react";
-import { LogOut } from "lucide-react";
+import { Home, Library, LogOut, Search } from "lucide-react";
 import { BRAND_NAME } from "@/design/brand";
 import { spring } from "@/design/motion";
-import { api } from "@/services/api";
 import { useAuth, useLogout } from "@/features/auth/useAuth";
+import SearchScreen from "@/features/search/SearchScreen";
 
-interface Health {
-  status: string;
-  version: string;
-}
+type Tab = "home" | "search" | "library";
+
+const TABS: { id: Tab; label: string; icon: typeof Home }[] = [
+  { id: "home", label: "Home", icon: Home },
+  { id: "search", label: "Search", icon: Search },
+  { id: "library", label: "Library", icon: Library },
+];
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -19,51 +22,68 @@ function greeting(): string {
   return "Good evening";
 }
 
-/**
- * Placeholder authed shell for Phase 1. Later phases replace this with the tab
- * bar, player and routed screens.
- */
+/** Phase 2 shell: tab bar + Search screen. Home/Library are placeholders until
+ * their phases; the player arrives in Phase 3. */
 export default function Shell() {
   const { user } = useAuth();
   const logout = useLogout();
-  const { data } = useQuery({ queryKey: ["health"], queryFn: () => api<Health>("/admin/health") });
+  const [tab, setTab] = useState<Tab>("search");
 
   return (
-    <main
-      className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 bg-bg px-6 py-10 text-text"
-      style={{ paddingTop: "calc(var(--safe-top) + 2.5rem)" }}
-    >
-      <header className="flex items-start justify-between">
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={spring.smooth}
-        >
-          <p className="text-sm text-text-secondary">{greeting()},</p>
-          <h1 className="text-[32px] font-bold tracking-tight">
-            {user?.display_name ?? user?.username}
-          </h1>
-        </motion.div>
-        <button
-          onClick={() => void logout()}
-          aria-label="Sign out"
-          className="flex items-center gap-2 rounded-row border border-hairline px-3 py-2 text-sm text-text-secondary transition-colors hover:text-text"
-        >
-          <LogOut size={16} /> Sign out
-        </button>
-      </header>
+    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col bg-bg text-text">
+      <main
+        className="flex-1 px-6 pb-28"
+        style={{ paddingTop: "calc(var(--safe-top) + 1.5rem)" }}
+      >
+        <header className="mb-5 flex items-start justify-between">
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring.smooth}>
+            <p className="text-sm text-text-secondary">{greeting()},</p>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {user?.display_name ?? user?.username}
+            </h1>
+          </motion.div>
+          <button
+            onClick={() => void logout()}
+            aria-label="Sign out"
+            className="flex items-center gap-2 rounded-row border border-hairline px-3 py-2 text-sm text-text-secondary transition-colors hover:text-text"
+          >
+            <LogOut size={16} />
+          </button>
+        </header>
 
-      <section className="rounded-card border border-hairline bg-surface p-5">
-        <h2 className="mb-1 text-lg font-semibold">{BRAND_NAME}</h2>
-        <p className="text-sm text-text-secondary">
-          You're signed in. Search, playback and your library arrive in the next phases.
-        </p>
-        {data && (
-          <p className="mt-3 text-xs text-text-tertiary">
-            Backend {data.status} · v{data.version}
-          </p>
-        )}
-      </section>
-    </main>
+        {tab === "search" ? <SearchScreen /> : <Placeholder tab={tab} />}
+      </main>
+
+      <nav
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-bg/80 backdrop-blur"
+        style={{ paddingBottom: "var(--safe-bottom)" }}
+      >
+        <div className="mx-auto flex max-w-2xl justify-around">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] transition-colors ${
+                tab === id ? "text-accent" : "text-text-tertiary"
+              }`}
+              aria-current={tab === id}
+            >
+              <Icon size={22} />
+              {label}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+function Placeholder({ tab }: { tab: Tab }) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-20 text-center text-text-tertiary">
+      <p className="text-sm">
+        {BRAND_NAME} {tab} arrives in a later phase.
+      </p>
+    </div>
   );
 }

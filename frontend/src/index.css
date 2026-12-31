@@ -42,3 +42,33 @@
     }
   }
 }
+
+@layer components {
+  /* Shimmer skeleton: moving gradient, 1.4s loop; static when reduced motion. */
+  .tempo-shimmer {
+    background: linear-gradient(
+      100deg,
+      var(--surface-2) 30%,
+      var(--surface-3) 50%,
+      var(--surface-2) 70%
+    );
+    background-size: 200% 100%;
+    animation: tempo-shimmer 1.4s ease-in-out infinite;
+  }
+
+  @keyframes tempo-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tempo-shimmer {
+      animation: none;
+      background: var(--surface-2);
+    }
+  }
+}

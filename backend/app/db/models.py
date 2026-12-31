@@ -5,10 +5,14 @@ Timestamps are integer Unix ms (UTC). IDs are text ULIDs unless noted.
 
 from __future__ import annotations
 
-from sqlalchemy import ForeignKey, Integer, String, Text
+from sqlalchemy import Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.util.ids import new_id, now_ms
+
+# Text provenance values for catalog rows. 'youtube' text is subject to the
+# 30-day retention rule (§6.3); everything else may be kept indefinitely.
+TEXT_SOURCES = ("musicbrainz", "lastfm", "youtube", "user")
 
 
 class Base(DeclarativeBase):
@@ -72,3 +76,188 @@ class UserSettings(Base):
     updated_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
 
     user: Mapped[User] = relationship(back_populates="settings")
+
+
+# --------------------------------------------------------------------------- #
+# Catalog (Phase 2). Permanent, non-YouTube-derived text where possible.
+# --------------------------------------------------------------------------- #
+
+
+class Artist(Base):
+    __tablename__ = "artists"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    name: Mapped[str | None] = mapped_column(String)
+    sort_name: Mapped[str | None] = mapped_column(String)
+    mbid: Mapped[str | None] = mapped_column(String, unique=True)
+    lastfm_url: Mapped[str | None] = mapped_column(String)
+    yt_channel_id: Mapped[str | None] = mapped_column(String)  # pointer only
+    text_source: Mapped[str] = mapped_column(String, nullable=False, default="youtube")
+    text_fetched_at: Mapped[int | None] = mapped_column(Integer)
+    image_url: Mapped[str | None] = mapped_column(String)
+    image_source: Mapped[str | None] = mapped_column(String)
+    created_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+    updated_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+
+
+class Album(Base):
+    __tablename__ = "albums"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    title: Mapped[str | None] = mapped_column(String)
+    release_group_mbid: Mapped[str | None] = mapped_column(String, unique=True)
+    release_mbid: Mapped[str | None] = mapped_column(String)
+    yt_browse_id: Mapped[str | None] = mapped_column(String)
+    year: Mapped[int | None] = mapped_column(Integer)
+    album_type: Mapped[str | None] = mapped_column(String)  # album|single|ep|compilation
+    text_source: Mapped[str] = mapped_column(String, nullable=False, default="youtube")
+    text_fetched_at: Mapped[int | None] = mapped_column(Integer)
+    artwork_url: Mapped[str | None] = mapped_column(String)
+    artwork_source: Mapped[str | None] = mapped_column(String)
+    dominant_color: Mapped[str | None] = mapped_column(String)
+    created_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+    updated_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+
+
+class Track(Base):
+    __tablename__ = "tracks"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    title: Mapped[str | None] = mapped_column(String)  # may be NULL after 30-day strip
+    recording_mbid: Mapped[str | None] = mapped_column(String, unique=True)
+    isrc: Mapped[str | None] = mapped_column(String)
+    album_id: Mapped[str | None] = mapped_column(ForeignKey("albums.id"))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    explicit: Mapped[int] = mapped_column(Integer, default=0)
+    track_no: Mapped[int | None] = mapped_column(Integer)
+    text_source: Mapped[str] = mapped_column(String, nullable=False, default="youtube")
+    text_fetched_at: Mapped[int | None] = mapped_column(Integer)
+    match_confidence: Mapped[float | None] = mapped_column(Float)
+    popularity: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+    updated_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+
+    sources: Mapped[list[TrackSource]] = relationship(
+        back_populates="track", cascade="all, delete-orphan"
+    )
+
+
+class TrackArtist(Base):
+    __tablename__ = "track_artists"
+
+    track_id: Mapped[str] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True
+    )
+    artist_id: Mapped[str] = mapped_column(ForeignKey("artists.id"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    role: Mapped[str] = mapped_column(String, default="main")
+
+
+class AlbumArtist(Base):
+    __tablename__ = "album_artists"
+
+    album_id: Mapped[str] = mapped_column(
+        ForeignKey("albums.id", ondelete="CASCADE"), primary_key=True
+    )
+    artist_id: Mapped[str] = mapped_column(ForeignKey("artists.id"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class TrackSource(Base):
+    """YouTube video-ID playback pointers. IDs may be stored indefinitely."""
+
+    __tablename__ = "track_sources"
+    __table_args__ = (UniqueConstraint("provider", "video_id", name="ux_source_video"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    track_id: Mapped[str] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), nullable=False
+    )
+    provider: Mapped[str] = mapped_column(String, nullable=False, default="youtube")
+    video_id: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)  # song|video|ugc
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    is_primary: Mapped[int] = mapped_column(Integer, default=0)
+    playable: Mapped[int] = mapped_column(Integer, default=1)
+    fail_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[int | None] = mapped_column(Integer)
+    last_verified_at: Mapped[int | None] = mapped_column(Integer)
+
+    track: Mapped[Track] = relationship(back_populates="sources")
+
+
+class YtTextCache(Base):
+    """Ephemeral YouTube text (30-day TTL). Kept separate for a trivial purge."""
+
+    __tablename__ = "yt_text_cache"
+
+    video_id: Mapped[str] = mapped_column(String, primary_key=True)
+    title: Mapped[str | None] = mapped_column(String)
+    channel_title: Mapped[str | None] = mapped_column(String)
+    album_title: Mapped[str | None] = mapped_column(String)
+    artists_json: Mapped[str | None] = mapped_column(Text)
+    thumbnail_url: Mapped[str | None] = mapped_column(String)
+    fetched_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+
+
+class SearchQuery(Base):
+    """Cache of your queries + result IDs only (no YouTube text)."""
+
+    __tablename__ = "search_queries"
+    __table_args__ = (
+        UniqueConstraint("norm_q", "filter", "provider", name="ux_search_query"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    norm_q: Mapped[str] = mapped_column(String, nullable=False)
+    filter: Mapped[str] = mapped_column(String, nullable=False, default="all")
+    provider: Mapped[str] = mapped_column(String, nullable=False)
+    result_ids_json: Mapped[str] = mapped_column(Text, nullable=False)
+    fetched_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+    hit_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_hit_at: Mapped[int | None] = mapped_column(Integer)
+
+
+class SearchHistory(Base):
+    __tablename__ = "search_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    raw_q: Mapped[str] = mapped_column(String, nullable=False)
+    at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+    clicked_type: Mapped[str | None] = mapped_column(String)
+    clicked_id: Mapped[str | None] = mapped_column(String)
+
+
+class SearchDoc(Base):
+    """One denormalized row per searchable entity, fed to the FTS indexes."""
+
+    __tablename__ = "search_docs"
+    __table_args__ = (
+        UniqueConstraint("entity_type", "entity_id", name="ux_search_doc"),
+    )
+
+    doc_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entity_type: Mapped[str] = mapped_column(String, nullable=False)  # track|artist|album
+    entity_id: Mapped[str] = mapped_column(String, nullable=False)
+    title: Mapped[str | None] = mapped_column(String)
+    artists: Mapped[str | None] = mapped_column(String)
+    album: Mapped[str | None] = mapped_column(String)
+    aliases: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[str | None] = mapped_column(Text)
+    popularity: Mapped[float] = mapped_column(Float, default=0.0)
+    updated_at: Mapped[int] = mapped_column(Integer, nullable=False, default=now_ms)
+
+
+class ProviderUsage(Base):
+    __tablename__ = "provider_usage"
+    __table_args__ = (
+        UniqueConstraint("provider", "day", name="ux_provider_usage"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    provider: Mapped[str] = mapped_column(String, nullable=False)
+    day: Mapped[str] = mapped_column(String, nullable=False)  # YYYY-MM-DD
+    units: Mapped[int] = mapped_column(Integer, default=0)
+    calls: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[int] = mapped_column(Integer, default=0)
