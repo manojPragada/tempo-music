@@ -83,13 +83,17 @@
     }
   }
 
-  /* The iframe fills its host box. 16:9 sources fill it; YouTube positions
-     non-16:9 ("- Topic" art) sources itself and we don't fight that. */
+  /* The player box is square (see NowPlaying slots). YouTube renders these
+     audio/"- Topic" art uploads at roughly 62% of the player, so we oversize the
+     iframe to ~162% and clip it to the box (overflow-hidden) — the art then
+     fills the square. Percentage keeps it correct at any box width. Real 16:9
+     videos are cropped to fill, which is the intended look. */
   .player-host-frame iframe {
     position: absolute;
-    inset: 0;
-    width: 100% !important;
-    height: 100% !important;
+    top: 0;
+    left: 0;
+    width: 162% !important;
+    height: 162% !important;
     border: 0;
   }
 

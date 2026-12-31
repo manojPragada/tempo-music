@@ -293,7 +293,7 @@ export default function NowPlaying() {
                 {/* Body: art + queue */}
                 <div className="flex min-h-0 flex-1 gap-8 px-6">
                   <div className="flex w-[40%] max-w-[520px] flex-col pb-1">
-                    <div id="np-player-slot" className="w-full flex-1 rounded-2xl bg-black shadow-2xl" />
+                    <div id="np-player-slot" className="aspect-square w-full rounded-2xl bg-black" />
                     <div className="mt-4 flex items-end justify-between gap-4">
                       <div className="min-w-0">
                         <h2 className="truncate text-2xl font-bold tracking-tight">{current.title}</h2>
@@ -375,7 +375,7 @@ export default function NowPlaying() {
               >
                 <div
                   id="np-player-slot"
-                  className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-2xl"
+                  className="aspect-square w-full overflow-hidden rounded-2xl bg-black"
                 />
               </div>
 
