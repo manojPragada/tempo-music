@@ -92,15 +92,15 @@ async def _seed_async(user_id: str) -> None:
     from sqlalchemy import select
 
     from app.db.models import Artist, PlayEvent, TrackSource
+    from app.providers import get_search_provider
     from app.providers.base import ProviderError
-    from app.providers.ytmusic import get_ytmusic
     from app.services import library
     from app.services.enrichment import enrich_track
     from app.services.search import run_search
     from app.util.fracindex import keys_after
 
     rng = random.Random(42)
-    provider = get_ytmusic()
+    provider = get_search_provider()
 
     print(f"Seeding catalog from {len(_SEED_QUERIES)} searches…")
     for q in _SEED_QUERIES:

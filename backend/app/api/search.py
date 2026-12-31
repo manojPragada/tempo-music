@@ -10,7 +10,7 @@ from sqlalchemy import delete, select
 
 from app.auth.deps import CsrfDep, CurrentUser, DbDep
 from app.db.models import SearchDoc, SearchHistory
-from app.providers.ytmusic import get_ytmusic
+from app.providers import get_search_provider
 from app.services import search as search_svc
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -36,7 +36,7 @@ async def search(
 ) -> SearchResponse:
     result = await search_svc.run_search(
         db,
-        get_ytmusic(),
+        get_search_provider(),
         raw_q=q,
         filter=filter,
         limit=limit,
@@ -103,7 +103,7 @@ async def suggest_remote(
     """YouTube Music suggestions — client calls this only after a debounce and
     when fewer than 5 local suggestions exist (§7)."""
     try:
-        return await get_ytmusic().suggestions(q)
+        return await get_search_provider().suggestions(q)
     except Exception:
         return []
 

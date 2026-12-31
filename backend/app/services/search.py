@@ -27,8 +27,8 @@ from app.db.models import (
     TrackSource,
     YtTextCache,
 )
+from app.providers import SearchProvider
 from app.providers.base import ProviderError
-from app.providers.ytmusic import YtMusicProvider
 from app.services import catalog
 from app.util.ids import now_ms
 
@@ -259,7 +259,7 @@ def _cache_put(db: Session, norm: str, filter: str, provider: str, refs: list[Js
 
 async def run_search(
     db: Session,
-    provider: YtMusicProvider,
+    provider: SearchProvider,
     *,
     raw_q: str,
     filter: str,
@@ -284,7 +284,7 @@ async def run_search(
 
 async def _search(
     db: Session,
-    provider: YtMusicProvider,
+    provider: SearchProvider,
     raw_q: str,
     norm: str,
     filter: str,
