@@ -19,6 +19,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useNavigate, useParams } from "react-router";
 import { ChevronLeft, GripVertical, Play, Trash2 } from "lucide-react";
 import { useToast } from "@/components/toastStore";
+import { Thumb } from "@/components/Thumb";
 import { controller, toQueueItem } from "@/features/player/controller";
 import { libraryApi, type PlaylistItem } from "./api";
 
@@ -154,11 +155,7 @@ function Row({
         <GripVertical size={18} />
       </button>
       <button onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <div className="size-10 shrink-0 overflow-hidden rounded-md bg-surface-3">
-          {item.track.thumbnail && (
-            <img src={item.track.thumbnail} alt="" className="size-full object-cover" />
-          )}
-        </div>
+        <Thumb src={item.track.thumbnail} kind="track" size={40} rounded="rounded-md" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{item.track.title ?? "Unknown"}</p>
           <p className="truncate text-xs text-text-secondary">

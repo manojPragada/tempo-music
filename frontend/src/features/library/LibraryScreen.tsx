@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ListMusic, Plus } from "lucide-react";
 import { controller, toQueueItem } from "@/features/player/controller";
+import { Thumb } from "@/components/Thumb";
 import { LikeButton } from "./LikeButton";
 import { libraryApi } from "./api";
 
@@ -105,9 +106,7 @@ function Liked() {
       {data.liked.map((t, i) => (
         <li key={t.id} className="flex items-center gap-3 rounded-row px-1 py-2 hover:bg-surface-2">
           <button onClick={() => play(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-            <div className="size-10 shrink-0 overflow-hidden rounded-md bg-surface-3">
-              {t.thumbnail && <img src={t.thumbnail} alt="" className="size-full object-cover" />}
-            </div>
+            <Thumb src={t.thumbnail} kind="track" size={40} rounded="rounded-md" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{t.title ?? "Unknown"}</p>
               <p className="truncate text-xs text-text-secondary">{(t.artists ?? []).join(", ")}</p>
@@ -129,9 +128,7 @@ function Artists() {
     <ul className="flex flex-col">
       {data.artists.map((a) => (
         <li key={a.id} className="flex items-center gap-3 rounded-row px-1 py-2">
-          <div className="size-10 shrink-0 overflow-hidden rounded-full bg-surface-3">
-            {a.thumbnail && <img src={a.thumbnail} alt="" className="size-full object-cover" />}
-          </div>
+          <Thumb src={a.thumbnail} kind="artist" size={40} />
           <p className="truncate text-sm font-medium">{a.name}</p>
         </li>
       ))}

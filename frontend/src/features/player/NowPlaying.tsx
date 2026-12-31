@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { api } from "@/services/api";
 import { proxied } from "@/services/images";
+import { Thumb } from "@/components/Thumb";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useAuth } from "@/features/auth/useAuth";
 import { useToast } from "@/components/toastStore";
@@ -223,15 +224,7 @@ export default function NowPlaying() {
                   i + 1
                 )}
               </span>
-              <div className="size-10 shrink-0 overflow-hidden rounded-md bg-surface-3">
-                {item.thumbnail && (
-                  <img
-                    src={proxied(item.thumbnail, 96) ?? item.thumbnail}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                )}
-              </div>
+              <Thumb src={item.thumbnail} kind="track" size={40} rounded="rounded-md" />
               <div className="min-w-0 flex-1">
                 <p className={`truncate text-sm font-medium ${isCurrent ? "text-accent" : "text-text"}`}>
                   {item.title}
